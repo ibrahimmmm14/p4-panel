@@ -43,6 +43,19 @@ lvgl:
                 text: ""
                 text_font: f_body
             - label:
+                id: sb_battery_pct
+                align: RIGHT_MID
+                x: -60
+                text: ""
+                text_color: c_muted
+            - label:
+                id: sb_battery
+                align: RIGHT_MID
+                x: -130
+                text: ""
+                text_font: f_icons_small
+                text_color: c_muted
+            - label:
                 id: sb_wifi
                 align: RIGHT_MID
                 text: "\U000F05AA"

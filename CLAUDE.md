@@ -27,7 +27,10 @@ boots and then can't reach Wi-Fi is NOT. Be careful.
    the panel keeps running the last good version.
 3. The panel shows "جاري التحديث من GitHub..." with a progress bar, reboots, done.
 
+## Hardware
+See `docs/HARDWARE.md` (specs, pin map, battery/mic/speaker/camera, V1/V2/V3 variants, flashing) and `docs/hardware/` (schematics, drawings).
+
 ## Screen map
-- Top 60px: status bar (clock + Wi-Fi icon) on every page (`top_layer`).
+- Top 60px: status bar (clock, battery %, Wi-Fi icon) on every page (`top_layer`).
 - Home: big clock, date, then a flex grid of app tiles (250x180 each, 4 per row fits).
 - Each app page has a back button at top-left (x 20, y 70).

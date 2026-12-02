@@ -28,11 +28,13 @@ If unsure, the boot log / `esptool chip-id` prints the chip revision (v3.x → V
 | Display | 10.1" IPS TFT, **800×1280** native portrait (used as 1280×800 landscape), 24-bit colour, driver **JD9365**, MIPI-DSI 2-lane |
 | Active area / module | 216.58 × 135.36 mm / 242.80 × 158.70 mm ([drawing](hardware/mechanical/JC8012P4A1-dimensions.pdf)) |
 | Touch | Capacitive, controller **GSL3680** (I²C) |
-| Audio | **ES8311** codec, MSM381 MEMS mic, **NS4150** class-D amp → speaker connector |
-| Camera | MIPI-CSI connector (FPC 15-pin), sensor **OV02C10** (2 MP) supported by vendor |
+| Microphone | **MSM381A3729H9CP** analog MEMS mic → ES8311 MIC1 input (schematic also routes ES7210 nets for an optional mic-array ADC) |
+| Speaker | **ES8311** DAC → **NS4150** 3 W class-D amp (powered from battery rail) → speaker connector CN3 (SPEAKER_P/N) |
+| Camera | **OV02C10** 2 MP sensor on MIPI-CSI 2-lane (FPC5, 15-pin 0.3 mm), SCCB on the shared I²C bus, CSI_IO0/CSI_IO1 control lines |
 | RTC | **RX8025T** + CR1220 backup cell |
 | Storage | micro-SD (TF) slot, 4-bit SDMMC |
-| Other | WS2812 RGB LED, BOOT + RESET buttons, Li-ion battery input (`_Y1`) |
+| Battery (`_Y1`) | 1-cell Li-ion on CN1 (BAT+/BAT−), **IP5306** charger + 5 V boost (charges from USB, runs the panel on battery), power key SW1 on IP5306 KEY |
+| Other | WS2812 RGB LED, BOOT + RESET buttons |
 | Power | 5 V, ~700 mA (supply ≥ 600 mA when flashing), weight ~550 g, −20…70 °C |
 
 ## Pin map (from the [schematic](hardware/schematic/JC8012P4A1-schematic.pdf))
@@ -50,6 +52,7 @@ If unsure, the boot log / `esptool chip-id` prints the chip revision (v3.x → V
 | Speaker amp enable (`PA_CTRL`) | GPIO20 | |
 | micro-SD (SDMMC slot 0) | GPIO39–44 (D0–D3, CLK, CMD) | powered from LDO VO4 |
 | WS2812 LED | GPIO26 | |
+| Battery voltage | GPIO52 (ADC) | BAT+ through 68 kΩ / 100 kΩ divider → Vbat = Vadc × 1.68 (`core/battery.yaml`) |
 | UART0 TX / RX (USB-C via CH340) | GPIO37 / GPIO38 | ESPHome: `logger.hardware_uart: UART0` |
 | BOOT button | GPIO35 (BOOTMODE) | hold while resetting to enter download mode |
 | Expansion FPC3 | GPIO2, 3, 4, 5, 45, 46, 47, 48 + I²C + 3V3/GND | |
@@ -79,7 +82,8 @@ Vendor init sequence: [`hardware/display/JD9365-init-sequence-800x1280-2lane.txt
 - Touch X axis is mirrored relative to the panel (`mirror_x: true`).
 - ESP-Hosted with a memory pool can fail to boot on P4 display builds → `CONFIG_ESP_HOSTED_USE_MEMPOOL: n`.
 - Large firmware + HTTPS checks need `CONFIG_ESP_MAIN_TASK_STACK_SIZE: 8192` and a 60 s task watchdog.
-- Not yet wired up in this repo: audio (ES8311), camera (OV02C10), SD card, RTC, WS2812, battery level.
+- Wired up in this repo: display, touch, Wi-Fi, backlight, battery %.
+- Not yet wired up: speaker/mic (ES8311 on I²S + I²C addr 0x18, amp enable GPIO20), camera (OV02C10 — ESPHome has no CSI camera support yet), SD card, RTC, WS2812.
 
 ## Vendor software (not in this repo)
 The vendor package also contains ESP-IDF 5.5.4 / 6.0.2 demos (LVGL v8/v9, `esp_brookesia_phone`,

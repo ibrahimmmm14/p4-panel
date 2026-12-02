@@ -48,7 +48,8 @@ font:
     id: f_icons_small
     size: 32
     bpp: 4
-    glyphs: ["\U000F05A9", "\U000F05AA", "\U000F004D"]
+    glyphs: ["\U000F05A9", "\U000F05AA", "\U000F004D",
+             "\U000F0079", "\U000F0080", "\U000F007D", "\U000F007A", "\U000F008E", "\U000F0084"]
 
 color:
   - id: c_bg

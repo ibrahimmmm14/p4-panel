@@ -1,0 +1,38 @@
+# Battery (JC8012P4A1C_I_W_Y1): IP5306 charger/boost, BAT+ -> 68k/100k divider -> GPIO52 (ADC).
+# Vbat = Vadc * (68k + 100k) / 100k = Vadc * 1.68
+sensor:
+  - platform: adc
+    id: battery_voltage
+    name: "Battery voltage"
+    pin: GPIO52
+    attenuation: 12db
+    update_interval: 30s
+    accuracy_decimals: 2
+    filters:
+      - multiply: 1.68
+      - sliding_window_moving_average: { window_size: 6, send_every: 1 }
+  - platform: template
+    id: battery_level
+    name: "Battery"
+    unit_of_measurement: "%"
+    device_class: battery
+    accuracy_decimals: 0
+    update_interval: 30s
+    lambda: |-
+      float v = id(battery_voltage).state;
+      if (isnan(v)) return NAN;
+      // Li-ion: 3.30 V = 0 %, 4.15 V = 100 % (above that = charging / USB power)
+      float p = (v - 3.30f) / (4.15f - 3.30f) * 100.0f;
+      return p < 0 ? 0 : (p > 100 ? 100 : p);
+    on_value:
+      - lvgl.label.update:
+          id: sb_battery
+          text: !lambda |-
+            if (isnan(x)) return std::string("");
+            const char *icon = id(battery_voltage).state > 4.25f ? "\U000F0084"   // charging / on USB
+                             : x > 90 ? "\U000F0079" : x > 60 ? "\U000F0080"
+                             : x > 30 ? "\U000F007D" : x > 10 ? "\U000F007A" : "\U000F008E";
+            return std::string(icon);
+      - lvgl.label.update:
+          id: sb_battery_pct
+          text: !lambda 'return isnan(x) ? std::string("") : str_sprintf("%.0f%%", x);'

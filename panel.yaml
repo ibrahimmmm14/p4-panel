@@ -24,6 +24,7 @@ packages:
   hardware: !include hardware/jc8012p4a1-v3.yaml
   network:  !include core/network.yaml
   updates:  !include core/updates.yaml
+  battery:  !include core/battery.yaml   # _Y1 models (with battery) only
   theme:    !include core/theme.yaml
   # ---- Everything below is the dashboard. Edit freely. ----
   dashboard: !include dashboard/pages.yaml

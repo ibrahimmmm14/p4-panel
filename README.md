@@ -21,6 +21,8 @@ No downloads, no cables, no Home Assistant needed.
 | `core/updates.yaml` | GitHub auto-update | no |
 | `hardware/` | display/touch/Wi-Fi for V1/V2/V3 boards | no |
 | `docs/HARDWARE.md` | full hardware reference: specs, pin map, variants, flashing, schematics | reference |
+| `core/battery.yaml` | battery % in the status bar (GPIO52 ADC) | no |
+| `docs/HARDWARE.md` | full hardware reference: specs, pin map, variants, flashing, schematics | reference |
 | `components/gsl3680` | touch driver (from kvj/esphome via espcontrol, ESPHome licence) | no |
 
 ## One-time setup
