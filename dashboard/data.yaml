@@ -1,61 +1,143 @@
 # =============================================================================
-# DATA — things the dashboard fetches from the internet by itself.
-# Pattern: an `interval` (or script) does http_request.get, parses JSON,
-# and updates an LVGL label. No Home Assistant needed.
+# DATA — what the dashboard fetches from the internet by itself (no Home Assistant).
+# Change the city / notes here.
 # =============================================================================
 substitutions:
-  weather_lat: "30.04"   # Cairo
+  weather_lat: "30.04"            # Cairo
   weather_lon: "31.24"
+  weather_city: "القاهرة"
+  prayer_city: "Cairo"
+  prayer_country: "Egypt"
+  prayer_method: "5"              # 5 = Egyptian General Authority of Survey
+  note_of_the_day: "اشتري عيش · كلم ماما"
+  notes: "• اشتري عيش\n• كلم ماما\n• ادفع فاتورة النت"
 
 globals:
-  - id: temp_c
-    type: float
-    initial_value: "NAN"
+  - { id: temp_c,   type: float, initial_value: "NAN" }
+  - { id: temp_max, type: float, initial_value: "NAN" }
+  - { id: temp_min, type: float, initial_value: "NAN" }
+  - { id: wx_code,  type: int,   initial_value: "-1" }
+  - { id: prayer_times, type: "std::array<std::string, 6>" }   # fajr, sunrise, dhuhr, asr, maghrib, isha
+  - { id: hijri_text,   type: std::string }
 
 script:
+  # ---------------- clock, dates, next prayer (runs every minute) ----------------
   - id: refresh_clock
     then:
-      - lvgl.label.update:
-          id: home_clock
-          text: !lambda |-
-            auto t = id(clock_time).now();
-            if (!t.is_valid()) return std::string("--:--");
-            return t.strftime("%H:%M");
-      - lvgl.label.update:
-          id: home_date
-          text: !lambda |-
-            auto t = id(clock_time).now();
-            if (!t.is_valid()) return std::string("");
-            return t.strftime("%A %d %B %Y");
-      - lvgl.label.update:
-          id: sb_time
-          text: !lambda |-
-            auto t = id(clock_time).now();
-            return t.is_valid() ? t.strftime("%H:%M") : std::string("");
+      - lambda: |-
+          auto t = id(clock_time).now();
+          if (!t.is_valid()) return;
+          static const char *days[] = {"الأحد","الإثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"};
+          static const char *months[] = {"يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"};
+          std::string hm = t.strftime("%H:%M");
+          std::string date = std::string(days[t.day_of_week - 1]) + " " + to_string(t.day_of_month) + " " + months[t.month - 1] + " " + to_string(t.year);
+          lv_label_set_text(id(home_clock), hm.c_str());
+          lv_label_set_text(id(big_clock), hm.c_str());
+          lv_label_set_text(id(sb_time), hm.c_str());
+          lv_label_set_text(id(home_date), date.c_str());
+          lv_label_set_text(id(big_date), date.c_str());
+          lv_label_set_text(id(home_hijri), id(hijri_text).c_str());
+          // next prayer
+          static const char *names[] = {"الفجر","الشروق","الظهر","العصر","المغرب","العشاء"};
+          int now_min = t.hour * 60 + t.minute;
+          int best = -1, best_min = 0;
+          for (int i = 0; i < 6; i++) {
+            if (i == 1) continue;
+            auto &s = id(prayer_times)[i];
+            if (s.size() < 5) continue;
+            int m = atoi(s.substr(0, 2).c_str()) * 60 + atoi(s.substr(3, 2).c_str());
+            if (m > now_min) { best = i; best_min = m; break; }
+          }
+          if (best < 0 && id(prayer_times)[0].size() >= 5) {   // after Isha -> tomorrow's Fajr
+            best = 0;
+            best_min = 24 * 60 + atoi(id(prayer_times)[0].substr(0, 2).c_str()) * 60 + atoi(id(prayer_times)[0].substr(3, 2).c_str());
+          }
+          if (best >= 0) {
+            int left = best_min - now_min;
+            std::string title = std::string(names[best]) + "  " + id(prayer_times)[best];
+            std::string sub = left >= 60 ? str_sprintf("الصلاة الجاية بعد %d ساعة و %d دقيقة", left / 60, left % 60)
+                                         : str_sprintf("الصلاة الجاية بعد %d دقيقة", left);
+            lv_label_set_text(id(card_prayer), title.c_str());
+            lv_label_set_text(id(card_prayer_sub), sub.c_str());
+          }
 
+  # ---------------- weather (open-meteo, no key) ----------------
   - id: refresh_weather
     then:
       - http_request.get:
-          url: "https://api.open-meteo.com/v1/forecast?latitude=${weather_lat}&longitude=${weather_lon}&current=temperature_2m"
+          url: "https://api.open-meteo.com/v1/forecast?latitude=${weather_lat}&longitude=${weather_lon}&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min&forecast_days=1&timezone=auto"
           capture_response: true
-          max_response_buffer_size: 2048
+          max_response_buffer_size: 4096
+          on_response:
+            then:
+              - lambda: |-
+                  if (response->status_code != 200) return;
+                  bool day = true;
+                  json::parse_json(body, [&day](JsonObject root) -> bool {
+                    id(temp_c) = root["current"]["temperature_2m"].as<float>();
+                    id(wx_code) = root["current"]["weather_code"].as<int>();
+                    day = root["current"]["is_day"].as<int>() == 1;
+                    id(temp_max) = root["daily"]["temperature_2m_max"][0].as<float>();
+                    id(temp_min) = root["daily"]["temperature_2m_min"][0].as<float>();
+                    return true;
+                  });
+                  int c = id(wx_code);
+                  const char *desc; const char *icon;
+                  if (c == 0)            { desc = day ? "مشمس" : "صافي"; icon = day ? "\U000F0599" : "\U000F0594"; }
+                  else if (c <= 2)       { desc = "غائم جزئياً"; icon = "\U000F0595"; }
+                  else if (c == 3)       { desc = "غائم";        icon = "\U000F0590"; }
+                  else if (c <= 48)      { desc = "شبورة";       icon = "\U000F0591"; }
+                  else if (c <= 67 || (c >= 80 && c <= 82)) { desc = "ممطر"; icon = "\U000F0597"; }
+                  else if (c <= 77 || c == 85 || c == 86)   { desc = "ثلج";  icon = "\U000F0598"; }
+                  else                   { desc = "عواصف";       icon = "\U000F0593"; }
+                  std::string t = str_sprintf("%.0f°  %s", id(temp_c), desc);
+                  std::string r = str_sprintf("${weather_city} · العظمى %.0f° الصغرى %.0f°", id(temp_max), id(temp_min));
+                  lv_label_set_text(id(card_weather), t.c_str());
+                  lv_label_set_text(id(card_weather_sub), r.c_str());
+                  lv_label_set_text(id(card_weather_icon), icon);
+                  lv_label_set_text(id(wx_big_icon), icon);
+                  lv_label_set_text(id(weather_temp), str_sprintf("%.0f°C", id(temp_c)).c_str());
+                  lv_label_set_text(id(wx_desc), desc);
+                  lv_label_set_text(id(wx_range), r.c_str());
+
+  # ---------------- prayer times + Hijri date (aladhan.com, no key) ----------------
+  - id: refresh_prayer
+    then:
+      - http_request.get:
+          url: "https://api.aladhan.com/v1/timingsByCity?city=${prayer_city}&country=${prayer_country}&method=${prayer_method}"
+          capture_response: true
+          max_response_buffer_size: 8192
           on_response:
             then:
               - lambda: |-
                   if (response->status_code != 200) return;
                   json::parse_json(body, [](JsonObject root) -> bool {
-                    id(temp_c) = root["current"]["temperature_2m"].as<float>();
+                    JsonObject tm = root["data"]["timings"];
+                    const char *keys[] = {"Fajr","Sunrise","Dhuhr","Asr","Maghrib","Isha"};
+                    for (int i = 0; i < 6; i++) id(prayer_times)[i] = std::string(tm[keys[i]] | "").substr(0, 5);
+                    JsonObject h = root["data"]["date"]["hijri"];
+                    id(hijri_text) = std::string(h["day"] | "") + " " +
+                                     (h["month"]["ar"] | "") + " " + (h["year"] | "") + " هـ";
                     return true;
                   });
-              - lvgl.label.update:
-                  id: weather_temp
-                  text: !lambda 'return isnan(id(temp_c)) ? std::string("--") : str_sprintf("%.0f°C", id(temp_c));'
+                  static const char *names[] = {"الفجر","الشروق","الظهر","العصر","المغرب","العشاء"};
+                  lv_obj_t *labels[] = {id(pr_fajr), id(pr_sunrise), id(pr_dhuhr), id(pr_asr), id(pr_maghrib), id(pr_isha)};
+                  for (int i = 0; i < 6; i++)
+                    lv_label_set_text(labels[i], (std::string(names[i]) + "   " + id(prayer_times)[i]).c_str());
+              - script.execute: refresh_clock
 
 interval:
   - interval: 15min
-    startup_delay: 20s
+    startup_delay: 15s
     then:
       - if:
           condition: wifi.connected
           then:
             - script.execute: refresh_weather
+  - interval: 3h
+    startup_delay: 20s
+    then:
+      - if:
+          condition: wifi.connected
+          then:
+            - script.execute: refresh_prayer
