@@ -14,7 +14,19 @@
 # Shared settings (saved on the panel, survive updates):
 #   id(region_sel).state   index into P4_REGIONS (core/regions.h). p4_region(...) gives lat/lon/...
 #   id(clock_24h).state    true = 24-hour clock
+#   id(theme_idx)          index into P4_THEMES (core/regions.h); buttons that should follow the
+#                          theme colour use `styles: st_accent`
+#   id(wallpaper_on)       show wallpapers/wallpaper1.jpg behind the home screen
 # =============================================================================
+substitutions:
+  repo_root: "."            # the simulator overrides this (it lives in sim/)
+
+image:
+  - file: ${repo_root}/wallpapers/wallpaper1.jpg   # replace this file to change the wallpaper (1280x800)
+    id: wp_image
+    type: RGB565
+    resize: 1280x800
+
 esphome:
   includes:
     - regions.h          # = core/regions.h (paths are relative to this file)
@@ -27,11 +39,20 @@ esphome:
             lv_bidi_set_custom_neutrals_static(" \t\n\r,;'\"`!?\\=()[]{}<>@#&$|");
     - priority: -10
       then:
+        - script.execute: apply_theme
         - script.execute: apply_region
 
 globals:
   - id: hijri_text          # filled by the prayer app, shown by the clock app
     type: std::string
+  - id: theme_idx
+    type: int
+    restore_value: true
+    initial_value: "0"
+  - id: wallpaper_on
+    type: bool
+    restore_value: true
+    initial_value: "true"
 
 number:
   - platform: template
@@ -61,6 +82,28 @@ switch:
       - script.execute: ev_minute
 
 script:
+  # Colours + wallpaper from Settings > Screen
+  - id: apply_theme
+    then:
+      - lambda: |-
+          int i = id(theme_idx);
+          if (i < 0 || (size_t) i >= P4_THEME_COUNT) i = 0;
+          const P4Theme &t = P4_THEMES[i];
+          lv_style_set_bg_color(id(st_page), lv_color_hex(t.bg_top));
+          lv_style_set_bg_grad_color(id(st_page), lv_color_hex(t.bg_bottom));
+          lv_style_set_bg_color(id(st_accent), lv_color_hex(t.accent));
+          // over a wallpaper the cards need a darker glass to stay readable
+          lv_style_set_bg_color(id(st_card), id(wallpaper_on) ? lv_color_hex(0x000000) : lv_color_hex(0xFFFFFF));
+          lv_style_set_bg_opa(id(st_card), id(wallpaper_on) ? LV_OPA_70 : 18);
+          lv_obj_report_style_change(nullptr);
+          if (id(wallpaper_on)) {
+            lv_obj_clear_flag(id(home_wallpaper), LV_OBJ_FLAG_HIDDEN);
+            lv_obj_clear_flag(id(home_wallpaper_dim), LV_OBJ_FLAG_HIDDEN);
+          } else {
+            lv_obj_add_flag(id(home_wallpaper), LV_OBJ_FLAG_HIDDEN);
+            lv_obj_add_flag(id(home_wallpaper_dim), LV_OBJ_FLAG_HIDDEN);
+          }
+
   # Set the clock's time zone from the chosen region.
   - id: apply_region
     then:
@@ -124,6 +167,9 @@ lvgl:
       radius: 20
       border_width: 0
       shadow_width: 0
+    - id: st_accent               # main buttons; colour follows the theme
+      bg_color: c_accent
+      bg_opa: COVER
     - id: st_transparent
       bg_opa: TRANSP
       border_width: 0
@@ -172,6 +218,9 @@ lvgl:
       styles: st_page
       scrollable: false
       widgets:
+        # Wallpaper (Settings > Screen) + a dark veil so text stays readable
+        - image: { id: home_wallpaper, src: wp_image, x: 0, y: 0, clickable: false }
+        - obj: { id: home_wallpaper_dim, x: 0, y: 0, width: 1280, height: 800, bg_color: 0x000000, bg_opa: 35%, border_width: 0, radius: 0, clickable: false, scrollable: false }
         # App widgets, right to left, top to bottom. Each app adds its card here.
         # More widgets than fit -> swipe sideways.
         - obj:
@@ -188,7 +237,7 @@ lvgl:
             scrollbar_mode: "OFF"
             scroll_dir: HOR
             layout:
-              pad_row: 18
+              pad_row: 14
               pad_column: 18
               type: FLEX
               flex_flow: COLUMN_WRAP

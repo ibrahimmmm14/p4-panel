@@ -46,6 +46,7 @@ script:
       ssid: std::string
       password: std::string
     then:
+      - lambda: 'id(wifi_pending_ssid) = ssid; id(wifi_pending_pass) = password;'
       - wifi.configure:
           ssid: !lambda 'return ssid;'
           password: !lambda 'return password;'
@@ -54,6 +55,11 @@ script:
           on_connect:
             - script.execute: wifi_refresh_status
             - lvgl.textarea.update: { id: wifi_pw, text: "" }
+            # remember it in the saved list (Settings > Wi-Fi)
+            - script.execute:
+                id: wifi_saved_add
+                ssid: !lambda 'return id(wifi_pending_ssid);'
+                password: !lambda 'return id(wifi_pending_pass);'
           on_error:
             - lvgl.label.update: { id: wifi_status, text: "فشل الاتصال - راجع كلمة السر" }
 
@@ -69,6 +75,26 @@ script:
           id: backlight
           brightness: !lambda 'return level / 100.0f;'
 
+  # Alarm sound (apps/alarm.yaml). sim/stubs.yaml fakes these.
+  - id: alarm_sound_start
+    then:
+      - switch.turn_on: speaker_amp
+      - while:
+          condition:
+            lambda: 'return id(alarm_ringing);'
+          then:
+            - rtttl.play: "alarm:d=8,o=6,b=160:c,e,g,c7,4p,c,e,g,c7,2p"
+            - wait_until:
+                condition:
+                  not: rtttl.is_playing
+                timeout: 5s
+            - delay: 200ms
+      - switch.turn_off: speaker_amp
+  - id: alarm_sound_stop
+    then:
+      - rtttl.stop
+      - switch.turn_off: speaker_amp
+
   - id: check_updates
     then:
       - component.update: github_update
@@ -83,6 +109,91 @@ script:
           lv_label_set_text(id(wifi_status), on ? ("متصل بـ " + ssid + "  (" + id(wifi_ip).state + ")").c_str() : "غير متصل");
           lv_label_set_text(id(set_wifi_val), on ? ssid.c_str() : "غير متصل");
           lv_label_set_text(id(sb_wifi), on ? "\U000F05A9" : "\U000F05AA");
+
+# ---- Auto-switch to another saved network when Wi-Fi is lost ----
+# After ~2 minutes offline, try the saved networks one by one (not saved as the new
+# default, so a reboot goes back to the last network you picked by hand).
+globals:
+  - { id: wifi_offline_min, type: int, initial_value: "0" }
+  - { id: wifi_try_idx, type: int, initial_value: "0" }
+
+interval:
+  - interval: 60s
+    then:
+      - if:
+          condition: wifi.connected
+          then:
+            - lambda: 'id(wifi_offline_min) = 0;'
+          else:
+            - lambda: 'id(wifi_offline_min)++;'
+            - if:
+                condition:
+                  lambda: |-
+                    if (id(wifi_offline_min) < 2) return false;
+                    for (auto &e : id(wifi_saved)) if (e[0]) return true;
+                    return false;
+                then:
+                  - lambda: |-
+                      // next saved network
+                      for (int k = 0; k < 5; k++) {
+                        id(wifi_try_idx) = (id(wifi_try_idx) + 1) % 5;
+                        if (id(wifi_saved)[id(wifi_try_idx)][0]) break;
+                      }
+                      ESP_LOGI("wifi_saved", "Offline, trying saved network %s", p4_ssid(id(wifi_saved)[id(wifi_try_idx)]));
+                  - wifi.configure:
+                      ssid: !lambda 'return std::string(p4_ssid(id(wifi_saved)[id(wifi_try_idx)]));'
+                      password: !lambda 'return std::string(p4_pass(id(wifi_saved)[id(wifi_try_idx)]));'
+                      save: false
+                      timeout: 25s
+
+# ---- Clock keeps time without internet: RX8025T RTC chip (coin cell backup) ----
+# Boot: time comes from the RTC. Online: internet time (SNTP) is written back to the RTC.
+time:
+  - platform: rx8025t
+    id: rtc_time
+    i2c_id: bus_a
+    update_interval: 30min
+  - id: !extend clock_time
+    on_time_sync:
+      - rx8025t.write_time: rtc_time
+
+# ---- Speaker: ES8311 codec -> NS4150 amp (enable GPIO20) -> CN3. Used by the alarm app ----
+i2s_audio:
+  - id: i2s_out
+    i2s_lrclk_pin: GPIO10
+    i2s_bclk_pin: GPIO12
+    i2s_mclk_pin: GPIO13
+
+audio_dac:
+  - platform: es8311
+    id: speaker_dac
+    i2c_id: bus_a
+    address: 0x18
+    bits_per_sample: 16bit
+    sample_rate: 16000
+
+speaker:
+  - platform: i2s_audio
+    id: speaker_out
+    i2s_audio_id: i2s_out
+    i2s_dout_pin: GPIO9
+    dac_type: external
+    audio_dac: speaker_dac
+    channel: mono
+    sample_rate: 16000
+    bits_per_sample: 16bit
+
+switch:
+  - platform: gpio
+    id: speaker_amp
+    pin: GPIO20
+    internal: true
+    restore_mode: ALWAYS_OFF
+
+rtttl:
+  id: beeper
+  speaker: speaker_out
+  gain: 0.8
 
 esphome:
   on_boot:

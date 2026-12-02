@@ -17,3 +17,9 @@ script:
   - id: check_updates
     then:
       - lvgl.label.update: { id: upd_status, text: "انت على آخر نسخة" }
+  - id: alarm_sound_start
+    then:
+      - logger.log: "SIM alarm sound"
+  - id: alarm_sound_stop
+    then:
+      - logger.log: "SIM alarm sound stop"

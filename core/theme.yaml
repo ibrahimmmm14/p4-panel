@@ -84,6 +84,8 @@ font:
       "\U000F050F", # thermometer
       "\U000F054B", # umbrella
       "\U000F059D", # weather-windy
+      "\U000F0020", # alarm
+      "\U000F03EB", # pencil
     ]
   - file: "https://raw.githubusercontent.com/Templarian/MaterialDesign-Webfont/v7.4.47/fonts/materialdesignicons-webfont.ttf"
     id: f_icons_dock

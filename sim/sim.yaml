@@ -9,6 +9,7 @@
 # =============================================================================
 substitutions:
   firmware_version: "sim"
+  repo_root: ".."
   timezone: "Asia/Riyadh"
 
 esphome:
@@ -64,24 +65,60 @@ script:
           id: pr_apply
           body: '{"data":{"timings":{"Fajr":"05:12","Sunrise":"06:33","Dhuhr":"11:51","Asr":"14:52","Maghrib":"17:09","Isha":"18:39"},"date":{"hijri":{"day":"11","month":{"ar":"جمادى الآخرة"},"year":"1448"}}}}'
       - script.execute: wifi_rescan
+      - script.execute: { id: wifi_saved_add, ssid: "Home-WiFi", password: "x" }
+      - script.execute: { id: wifi_saved_add, ssid: "بيت ماما", password: "x" }
+      - lambda: 'id(alarm_on)[1] = true; id(alarm_h)[1] = 6; id(alarm_m)[1] = 30;'
+      - script.execute: alarm_refresh
 
   # Show every page (in config order) and save a picture of each.
   - id: sim_screenshots
     then:
       - repeat:
-          count: 12
+          count: 16
           then:
             - lambda: 'id(lvgl_comp)->show_page(iteration, LV_SCREEN_LOAD_ANIM_NONE, 0);'
             - delay: 700ms
             - snapshot.take:
                 id: screen
                 filename: !lambda 'return str_sprintf("page_%02d", (int) iteration);'
-      # Extra states: Arabic keyboard on the Wi-Fi page, open dropdown
+      # Extra states
       - lvgl.page.show: page_wifi
-      - lambda: 'lv_keyboard_set_mode(id(wifi_kb)->obj, LV_KEYBOARD_MODE_USER_1);'
+      - delay: 300ms
+      - snapshot.take: { id: screen, filename: "wifi_saved_list" }
+      - script.execute: wifi_kb_show
+      - lambda: |-
+          lv_keyboard_set_mode(id(wifi_kb)->obj, LV_KEYBOARD_MODE_USER_1);
+          lv_textarea_set_password_mode(id(wifi_pw), false);
+          lv_textarea_set_text(id(wifi_pw), "secret123");
       - delay: 500ms
-      - snapshot.take: { id: screen, filename: "wifi_arabic_keyboard" }
+      - snapshot.take: { id: screen, filename: "wifi_keyboard" }
       - lambda: 'lv_dropdown_open(id(wifi_dd)->obj);'
       - delay: 500ms
       - snapshot.take: { id: screen, filename: "wifi_dropdown_open" }
+      # Notes: type Arabic letter by letter like the keyboard does
+      - lvgl.page.show: page_notes
+      - script.execute: notes_edit
+      - lambda: |-
+          const char *word[] = {"ا","ش","ت","ر","ي"," ","ع","ي","ش"," ","و","ل","ب","ن"};
+          for (auto *w : word) lv_textarea_add_text(id(notes_ta), w);
+      - delay: 500ms
+      - snapshot.take: { id: screen, filename: "notes_typing" }
+      - script.execute: notes_save
+      - delay: 300ms
+      - snapshot.take: { id: screen, filename: "notes_saved" }
+      # Alarm editor + ringing page
+      - lvgl.page.show: page_alarm
+      - script.execute: { id: alarm_edit, idx: 0 }
+      - delay: 400ms
+      - snapshot.take: { id: screen, filename: "alarm_editor" }
+      - lvgl.widget.hide: alarm_editor
+      - script.execute: alarm_ring
+      - delay: 400ms
+      - snapshot.take: { id: screen, filename: "alarm_ringing" }
+      - script.execute: alarm_stop
+      # Theme + wallpaper off
+      - lambda: 'id(theme_idx) = 2; id(wallpaper_on) = false;'
+      - script.execute: apply_theme
+      - delay: 400ms
+      - snapshot.take: { id: screen, filename: "home_red_theme_no_wallpaper" }
       - lambda: 'exit(0);'

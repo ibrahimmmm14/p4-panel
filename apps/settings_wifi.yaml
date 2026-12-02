@@ -1,33 +1,86 @@
 # =============================================================================
-# Settings > Wi-Fi page (UI only). The real Wi-Fi work (scan list, connect,
-# status) is in core/device.yaml. Be careful: the panel needs this page to get
-# online if its Wi-Fi changes.
-# Scan list -> pick network -> type password (English / عربي / 1#) -> Connect.
+# Settings > Wi-Fi page. The radio work (scan list, connect, auto-reconnect to
+# saved networks) is in core/device.yaml. Be careful: the panel needs this page to
+# get online if its Wi-Fi changes.
+#   * pick a network -> tap the password box (keyboard opens: English / عربي / 1#) -> اتصال
+#   * every network that connected once is kept in "الشبكات المحفوظة" (on the panel
+#     only, up to 5) and the panel switches to one of them by itself if its Wi-Fi drops.
 # =============================================================================
+globals:
+  - id: wifi_saved                 # saved networks (ssid + password), stored on the panel
+    type: "std::array<std::array<char, 98>, 5>"   # P4WifiNet, see core/regions.h
+    restore_value: true
+  - id: wifi_pending_ssid          # network being connected right now
+    type: std::string
+  - id: wifi_pending_pass
+    type: std::string
+
 esphome:
   on_boot:
     - priority: -100
       then:
-        - lambda: |-
-            // Arabic keyboard layout as mode USER_1. "abc" = English, "1#" = numbers.
-            static const char *const ar_map[] = {
-              "ض","ص","ث","ق","ف","غ","ع","ه","خ","ح","ج", LV_SYMBOL_BACKSPACE, "\n",
-              "ش","س","ي","ب","ل","ا","ت","ن","م","ك","ط", LV_SYMBOL_OK, "\n",
-              "ذ","ئ","ء","ؤ","ر","ى","ة","و","ز","ظ","د", "\n",
-              "abc", "1#", LV_SYMBOL_LEFT, " ", LV_SYMBOL_RIGHT, LV_SYMBOL_KEYBOARD, ""
-            };
-            using C = lv_buttonmatrix_ctrl_t;
-            const C K = (C) 4;
-            const C BS = (C) (LV_BUTTONMATRIX_CTRL_CHECKED | 6);
-            const C SP = (C) (LV_BUTTONMATRIX_CTRL_CHECKED | LV_BUTTONMATRIX_CTRL_NO_REPEAT | LV_BUTTONMATRIX_CTRL_CLICK_TRIG);
-            static const C ar_ctrl[] = {
-              K,K,K,K,K,K,K,K,K,K,K, BS,
-              K,K,K,K,K,K,K,K,K,K,K, BS,
-              K,K,K,K,K,K,K,K,K,K,K,
-              (C)(SP | 3), (C)(SP | 3), (C)(LV_BUTTONMATRIX_CTRL_CHECKED | 2),
-              (C) 12, (C)(LV_BUTTONMATRIX_CTRL_CHECKED | 2), (C)(SP | 2)
-            };
-            lv_keyboard_set_map(id(wifi_kb)->obj, LV_KEYBOARD_MODE_USER_1, ar_map, ar_ctrl);
+        - lambda: 'p4_keyboard_add_arabic(id(wifi_kb)->obj);'
+        - script.execute: wifi_saved_render
+
+script:
+  # Remember a network that worked (newest first, max 5)
+  - id: wifi_saved_add
+    parameters:
+      ssid: std::string
+      password: std::string
+    then:
+      - lambda: |-
+          if (ssid.empty()) return;
+          auto &L = id(wifi_saved);
+          P4WifiNet n = p4_wifi_net(ssid, password);
+          std::array<P4WifiNet, 5> out{};
+          out[0] = n;
+          int k = 1;
+          for (auto &e : L) if (e[0] && strcmp(p4_ssid(e), p4_ssid(n)) != 0 && k < 5) out[k++] = e;
+          L = out;
+      - script.execute: wifi_saved_render
+
+  - id: wifi_saved_forget
+    parameters:
+      idx: int
+    then:
+      - lambda: |-
+          auto &L = id(wifi_saved);
+          for (int i = idx; i < 4; i++) L[i] = L[i + 1];
+          L[4] = P4WifiNet{};
+      - script.execute: wifi_saved_render
+
+  - id: wifi_saved_connect
+    parameters:
+      idx: int
+    then:
+      - lvgl.label.update: { id: wifi_status, text: "جاري الاتصال..." }
+      - script.execute:
+          id: wifi_connect
+          ssid: !lambda 'return std::string(p4_ssid(id(wifi_saved)[idx]));'
+          password: !lambda 'return std::string(p4_pass(id(wifi_saved)[idx]));'
+
+  - id: wifi_saved_render
+    then:
+      - lambda: |-
+          lv_obj_t *rows[] = {id(wifi_sv_row_0), id(wifi_sv_row_1), id(wifi_sv_row_2), id(wifi_sv_row_3), id(wifi_sv_row_4)};
+          lv_obj_t *names[] = {id(wifi_sv_name_0), id(wifi_sv_name_1), id(wifi_sv_name_2), id(wifi_sv_name_3), id(wifi_sv_name_4)};
+          int n = 0;
+          for (int i = 0; i < 5; i++) {
+            auto &e = id(wifi_saved)[i];
+            if (e[0]) { lv_label_set_text(names[i], p4_ssid(e)); lv_obj_clear_flag(rows[i], LV_OBJ_FLAG_HIDDEN); n++; }
+            else lv_obj_add_flag(rows[i], LV_OBJ_FLAG_HIDDEN);
+          }
+          lv_label_set_text(id(wifi_sv_title), n ? "الشبكات المحفوظة" : "مفيش شبكات محفوظة لسه");
+
+  - id: wifi_kb_show
+    then:
+      - lvgl.widget.hide: wifi_saved_box
+      - lvgl.widget.show: wifi_kb
+  - id: wifi_kb_hide
+    then:
+      - lvgl.widget.hide: wifi_kb
+      - lvgl.widget.show: wifi_saved_box
 
 lvgl:
   pages:
@@ -77,7 +130,7 @@ lvgl:
               - script.execute: wifi_rescan
             widgets:
               - label: { align: CENTER, text: "بحث" }
-        # ---- password ----
+        # ---- password (tap it to open the keyboard) ----
         - textarea:
             id: wifi_pw
             align: TOP_RIGHT
@@ -90,9 +143,20 @@ lvgl:
             placeholder_text: "Password"
             max_length: 64
             text_font: f_body
+            text_color: c_text
             bg_color: c_card
             border_width: 0
             radius: 18
+            textarea_placeholder:
+              text_color: c_muted
+            cursor:
+              border_color: c_text
+            on_focus:
+              - script.execute: wifi_kb_show
+            on_ready:
+              - script.execute: wifi_kb_hide
+            on_cancel:
+              - script.execute: wifi_kb_hide
         - button:
             align: TOP_RIGHT
             x: -700
@@ -111,10 +175,7 @@ lvgl:
             width: 100
             height: 72
             on_click:
-              - lambda: |-
-                  auto kb = id(wifi_kb)->obj;
-                  lv_keyboard_set_mode(kb, lv_keyboard_get_mode(kb) == LV_KEYBOARD_MODE_USER_1
-                                           ? LV_KEYBOARD_MODE_TEXT_LOWER : LV_KEYBOARD_MODE_USER_1);
+              - lambda: 'p4_keyboard_toggle_lang(id(wifi_kb)->obj);'
             widgets:
               - label: { align: CENTER, text: "ع/EN", base_dir: LTR }
         # ---- connect (left) ----
@@ -124,8 +185,9 @@ lvgl:
             y: 160
             width: 300
             height: 162
-            bg_color: c_accent
+            styles: st_accent
             on_click:
+              - script.execute: wifi_kb_hide
               - lvgl.label.update: { id: wifi_status, text: "جاري الاتصال..." }
               - script.execute:
                   id: wifi_connect
@@ -136,11 +198,177 @@ lvgl:
                   password: !lambda 'return std::string(lv_textarea_get_text(id(wifi_pw)));'
             widgets:
               - label: { align: CENTER, text: "اتصال", text_font: f_title }
+        # ---- saved networks (shown while the keyboard is closed) ----
+        - obj:
+            id: wifi_saved_box
+            align: TOP_MID
+            y: 344
+            width: 1200
+            height: 450
+            styles: st_transparent
+            scrollbar_mode: "OFF"
+            layout:
+              type: FLEX
+              flex_flow: COLUMN
+              pad_row: 8
+            widgets:
+              - label: { id: wifi_sv_title, width: 100%, text: "الشبكات المحفوظة", text_align: RIGHT, text_color: c_muted }
+              - obj:
+                  id: wifi_sv_row_0
+                  styles: st_row
+                  width: 100%
+                  height: 76
+                  hidden: true
+                  scrollable: false
+                  widgets:
+                    - label: { id: wifi_sv_name_0, align: RIGHT_MID, x: -26, width: 560, text: "", text_align: RIGHT, long_mode: DOT, text_font: f_title }
+                    - button:
+                        align: LEFT_MID
+                        x: 180
+                        width: 150
+                        height: 58
+                        styles: st_accent
+                        on_click:
+                          - script.execute: { id: wifi_saved_connect, idx: 0 }
+                        widgets:
+                          - label: { align: CENTER, text: "اتصال" }
+                    - button:
+                        align: LEFT_MID
+                        x: 14
+                        width: 150
+                        height: 58
+                        bg_color: c_red
+                        bg_opa: 25%
+                        on_click:
+                          - script.execute: { id: wifi_saved_forget, idx: 0 }
+                        widgets:
+                          - label: { align: CENTER, text: "حذف" }
+              - obj:
+                  id: wifi_sv_row_1
+                  styles: st_row
+                  width: 100%
+                  height: 76
+                  hidden: true
+                  scrollable: false
+                  widgets:
+                    - label: { id: wifi_sv_name_1, align: RIGHT_MID, x: -26, width: 560, text: "", text_align: RIGHT, long_mode: DOT, text_font: f_title }
+                    - button:
+                        align: LEFT_MID
+                        x: 180
+                        width: 150
+                        height: 58
+                        styles: st_accent
+                        on_click:
+                          - script.execute: { id: wifi_saved_connect, idx: 1 }
+                        widgets:
+                          - label: { align: CENTER, text: "اتصال" }
+                    - button:
+                        align: LEFT_MID
+                        x: 14
+                        width: 150
+                        height: 58
+                        bg_color: c_red
+                        bg_opa: 25%
+                        on_click:
+                          - script.execute: { id: wifi_saved_forget, idx: 1 }
+                        widgets:
+                          - label: { align: CENTER, text: "حذف" }
+              - obj:
+                  id: wifi_sv_row_2
+                  styles: st_row
+                  width: 100%
+                  height: 76
+                  hidden: true
+                  scrollable: false
+                  widgets:
+                    - label: { id: wifi_sv_name_2, align: RIGHT_MID, x: -26, width: 560, text: "", text_align: RIGHT, long_mode: DOT, text_font: f_title }
+                    - button:
+                        align: LEFT_MID
+                        x: 180
+                        width: 150
+                        height: 58
+                        styles: st_accent
+                        on_click:
+                          - script.execute: { id: wifi_saved_connect, idx: 2 }
+                        widgets:
+                          - label: { align: CENTER, text: "اتصال" }
+                    - button:
+                        align: LEFT_MID
+                        x: 14
+                        width: 150
+                        height: 58
+                        bg_color: c_red
+                        bg_opa: 25%
+                        on_click:
+                          - script.execute: { id: wifi_saved_forget, idx: 2 }
+                        widgets:
+                          - label: { align: CENTER, text: "حذف" }
+              - obj:
+                  id: wifi_sv_row_3
+                  styles: st_row
+                  width: 100%
+                  height: 76
+                  hidden: true
+                  scrollable: false
+                  widgets:
+                    - label: { id: wifi_sv_name_3, align: RIGHT_MID, x: -26, width: 560, text: "", text_align: RIGHT, long_mode: DOT, text_font: f_title }
+                    - button:
+                        align: LEFT_MID
+                        x: 180
+                        width: 150
+                        height: 58
+                        styles: st_accent
+                        on_click:
+                          - script.execute: { id: wifi_saved_connect, idx: 3 }
+                        widgets:
+                          - label: { align: CENTER, text: "اتصال" }
+                    - button:
+                        align: LEFT_MID
+                        x: 14
+                        width: 150
+                        height: 58
+                        bg_color: c_red
+                        bg_opa: 25%
+                        on_click:
+                          - script.execute: { id: wifi_saved_forget, idx: 3 }
+                        widgets:
+                          - label: { align: CENTER, text: "حذف" }
+              - obj:
+                  id: wifi_sv_row_4
+                  styles: st_row
+                  width: 100%
+                  height: 76
+                  hidden: true
+                  scrollable: false
+                  widgets:
+                    - label: { id: wifi_sv_name_4, align: RIGHT_MID, x: -26, width: 560, text: "", text_align: RIGHT, long_mode: DOT, text_font: f_title }
+                    - button:
+                        align: LEFT_MID
+                        x: 180
+                        width: 150
+                        height: 58
+                        styles: st_accent
+                        on_click:
+                          - script.execute: { id: wifi_saved_connect, idx: 4 }
+                        widgets:
+                          - label: { align: CENTER, text: "اتصال" }
+                    - button:
+                        align: LEFT_MID
+                        x: 14
+                        width: 150
+                        height: 58
+                        bg_color: c_red
+                        bg_opa: 25%
+                        on_click:
+                          - script.execute: { id: wifi_saved_forget, idx: 4 }
+                        widgets:
+                          - label: { align: CENTER, text: "حذف" }
         # ---- on-screen keyboard (English / عربي / 1#) ----
         - keyboard:
             id: wifi_kb
             textarea: wifi_pw
             mode: TEXT_LOWER
+            hidden: true
             align: BOTTOM_MID
             width: 100%
             height: 440

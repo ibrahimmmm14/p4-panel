@@ -22,8 +22,23 @@ Shared pieces apps use:
   changes), `ev_region` (owner picked another city -> refetch your data).
 - Settings: `id(region_sel).state` (index into `core/regions.h`; use `p4_region(...)` for name/lat/lon/prayer method),
   `id(clock_24h).state`. Helpers in `core/regions.h`: `p4_hm(h, m, h24)`, `P4_DAYS`, `P4_MONTHS`.
-- The Settings app (`apps/settings.yaml`, `apps/settings_wifi.yaml`) holds Wi-Fi, clock, region, screen
-  brightness, updates. Keep it.
+- The Settings app (`apps/settings.yaml`, `apps/settings_wifi.yaml`) holds Wi-Fi (+ up to 5 saved networks,
+  tried automatically when the current one is gone), clock, region, screen (brightness, colour theme,
+  wallpaper), updates. Keep it.
+- Colour themes: `P4_THEMES` in `core/regions.h` (name, page gradient, accent). `apply_theme` (core/ui.yaml)
+  restyles `st_page`, `st_accent` (main buttons: use `styles: st_accent`) and `st_card`.
+- Wallpaper: `wallpapers/wallpaper1.jpg` (1280x800, any JPG/PNG; it is resized at build). Shown on home
+  only, with a dark veil; Settings > Screen switches it off.
+- Typing: any `textarea` + `keyboard`. `p4_keyboard_add_arabic(kb)` adds the Arabic layout (USER_1),
+  `p4_keyboard_toggle_lang(kb)` switches it. LVGL stores shaped Arabic: run `p4_deshape()` on the text
+  before saving/re-setting it (see `apps/notes.yaml`).
+- Persisted values: `globals` with `restore_value: true`. Globals are declared BEFORE `core/regions.h`
+  is included, so their type must be a builtin/std type (e.g. `std::array<char, 720>`), not a struct
+  from the header.
+- Clock: internet time (SNTP) is written into the RX8025T RTC chip on every sync and read back at boot,
+  so the clock keeps going without internet (`core/device.yaml`).
+- Sound: `rtttl` id `beeper` on the ES8311 speaker; switch `speaker_amp` must be on while playing
+  (see `alarm_sound_start` in core/device.yaml, faked in `sim/stubs.yaml`).
 
 ## Arabic text — read before writing labels
 - Fonts `f_title` / `f_card_title` / `f_body` / `f_small` (IBM Plex Sans Arabic) contain the Arabic

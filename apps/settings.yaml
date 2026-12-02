@@ -131,7 +131,7 @@ lvgl:
                         scrollable: false
                         widgets:
                           - label: { align: CENTER, text: "\U000F00DF", text_font: f_icons_dock, text_color: c_white }
-                    - label: { align: RIGHT_MID, x: -104, text: "الشاشة", text_font: f_title, clickable: false }
+                    - label: { align: RIGHT_MID, x: -104, text: "الشاشة والمظهر", text_font: f_title, clickable: false }
                     - label: { id: set_display_val, align: LEFT_MID, x: 64, width: 420, text: "", text_align: LEFT, long_mode: DOT, text_color: c_muted, clickable: false }
                     - label: { align: LEFT_MID, x: 16, text: "\U000F0141", text_font: f_icons_small, text_color: c_muted, clickable: false }
               - button:
@@ -239,7 +239,7 @@ lvgl:
             y: -40
             width: 320
             height: 84
-            bg_color: c_accent
+            styles: st_accent
             on_click:
               - number.set:
                   id: region_sel
@@ -248,40 +248,204 @@ lvgl:
             widgets:
               - label: { align: CENTER, text: "حفظ", text_font: f_title }
 
-    # ---------------- screen ----------------
+    # ---------------- screen: brightness, colours, wallpaper ----------------
     - id: page_set_display
       styles: st_page
       scrollable: false
       widgets:
-        - !include { file: _parts/app_header.yaml, vars: { title: "الشاشة", back: page_settings } }
+        - !include { file: _parts/app_header.yaml, vars: { title: "الشاشة والمظهر", back: page_settings } }
         - obj:
-            styles: st_row
             align: TOP_MID
-            y: 200
-            width: 1000
-            height: 180
-            scrollable: false
+            y: 150
+            width: 1040
+            height: 640
+            styles: st_transparent
+            scrollbar_mode: "OFF"
+            layout:
+              type: FLEX
+              flex_flow: COLUMN
+              pad_row: 14
             widgets:
-              - label: { align: TOP_RIGHT, x: -30, y: 18, text: "السطوع", text_font: f_title }
-              - label: { id: bright_val, align: TOP_LEFT, x: 30, y: 24, text: "80%", text_color: c_muted }
-              - slider:
-                  id: bright_slider
-                  align: BOTTOM_MID
-                  y: -40
-                  width: 900
-                  height: 22
-                  min_value: 5
-                  max_value: 100
-                  value: 80
-                  bg_color: c_card2
-                  indicator:
-                    bg_color: c_accent
-                  knob:
-                    bg_color: c_white
-                  on_change:
-                    - lvgl.label.update: { id: bright_val, text: !lambda 'return str_sprintf("%d%%", (int) x);' }
-                  on_release:
-                    - script.execute: { id: set_brightness, level: !lambda 'return (int) x;' }
+              # brightness
+              - obj:
+                  styles: st_row
+                  width: 100%
+                  height: 150
+                  scrollable: false
+                  widgets:
+                    - label: { align: TOP_RIGHT, x: -30, y: 14, text: "السطوع", text_font: f_title }
+                    - label: { id: bright_val, align: TOP_LEFT, x: 30, y: 20, text: "80%", text_color: c_muted }
+                    - slider:
+                        id: bright_slider
+                        align: BOTTOM_MID
+                        y: -30
+                        width: 940
+                        height: 22
+                        min_value: 5
+                        max_value: 100
+                        value: 80
+                        bg_color: c_card2
+                        indicator:
+                          bg_color: c_accent
+                        knob:
+                          bg_color: c_white
+                        on_change:
+                          - lvgl.label.update: { id: bright_val, text: !lambda 'return str_sprintf("%d%%", (int) x);' }
+                        on_release:
+                          - script.execute: { id: set_brightness, level: !lambda 'return (int) x;' }
+              # colour theme
+              - obj:
+                  styles: st_row
+                  width: 100%
+                  height: 270
+                  scrollable: false
+                  widgets:
+                    - label: { align: TOP_RIGHT, x: -30, y: 12, text: "الألوان", text_font: f_title }
+                    - obj:
+                        align: BOTTOM_MID
+                        y: -12
+                        width: 990
+                        height: 124
+                        styles: st_transparent
+                        scrollable: false
+                        base_dir: RTL
+                        layout:
+                          type: FLEX
+                          flex_flow: ROW
+                          flex_align_main: SPACE_EVENLY
+                          flex_align_cross: CENTER
+                        widgets:
+                          - button:
+                              id: theme_btn_0
+                              width: 130
+                              height: 110
+                              bg_color: 0x4F8CFF
+                              bg_opa: 35%
+                              radius: 20
+                              border_color: c_white
+                              border_width: 0
+                              checked:
+                                border_width: 4
+                                bg_color: 0x4F8CFF
+                                bg_opa: 35%
+                              on_click:
+                                - lambda: 'id(theme_idx) = 0;'
+                                - script.execute: apply_theme
+                                - script.execute: settings_refresh
+                              widgets:
+                                - label: { align: CENTER, text: "ليلي", clickable: false }
+                          - button:
+                              id: theme_btn_1
+                              width: 130
+                              height: 110
+                              bg_color: 0x333333
+                              bg_opa: 35%
+                              radius: 20
+                              border_color: c_white
+                              border_width: 0
+                              checked:
+                                border_width: 4
+                                bg_color: 0x333333
+                                bg_opa: 35%
+                              on_click:
+                                - lambda: 'id(theme_idx) = 1;'
+                                - script.execute: apply_theme
+                                - script.execute: settings_refresh
+                              widgets:
+                                - label: { align: CENTER, text: "أسود", clickable: false }
+                          - button:
+                              id: theme_btn_2
+                              width: 130
+                              height: 110
+                              bg_color: 0xE53E3E
+                              bg_opa: 35%
+                              radius: 20
+                              border_color: c_white
+                              border_width: 0
+                              checked:
+                                border_width: 4
+                                bg_color: 0xE53E3E
+                                bg_opa: 35%
+                              on_click:
+                                - lambda: 'id(theme_idx) = 2;'
+                                - script.execute: apply_theme
+                                - script.execute: settings_refresh
+                              widgets:
+                                - label: { align: CENTER, text: "أحمر", clickable: false }
+                          - button:
+                              id: theme_btn_3
+                              width: 130
+                              height: 110
+                              bg_color: 0x48BB78
+                              bg_opa: 35%
+                              radius: 20
+                              border_color: c_white
+                              border_width: 0
+                              checked:
+                                border_width: 4
+                                bg_color: 0x48BB78
+                                bg_opa: 35%
+                              on_click:
+                                - lambda: 'id(theme_idx) = 3;'
+                                - script.execute: apply_theme
+                                - script.execute: settings_refresh
+                              widgets:
+                                - label: { align: CENTER, text: "زمردي", clickable: false }
+                          - button:
+                              id: theme_btn_4
+                              width: 130
+                              height: 110
+                              bg_color: 0xB794F4
+                              bg_opa: 35%
+                              radius: 20
+                              border_color: c_white
+                              border_width: 0
+                              checked:
+                                border_width: 4
+                                bg_color: 0xB794F4
+                                bg_opa: 35%
+                              on_click:
+                                - lambda: 'id(theme_idx) = 4;'
+                                - script.execute: apply_theme
+                                - script.execute: settings_refresh
+                              widgets:
+                                - label: { align: CENTER, text: "بنفسجي", clickable: false }
+                          - button:
+                              id: theme_btn_5
+                              width: 130
+                              height: 110
+                              bg_color: 0xF6AD55
+                              bg_opa: 35%
+                              radius: 20
+                              border_color: c_white
+                              border_width: 0
+                              checked:
+                                border_width: 4
+                                bg_color: 0xF6AD55
+                                bg_opa: 35%
+                              on_click:
+                                - lambda: 'id(theme_idx) = 5;'
+                                - script.execute: apply_theme
+                                - script.execute: settings_refresh
+                              widgets:
+                                - label: { align: CENTER, text: "رملي", clickable: false }
+              # wallpaper
+              - obj:
+                  styles: st_row
+                  width: 100%
+                  height: 100
+                  scrollable: false
+                  widgets:
+                    - label: { align: RIGHT_MID, x: -30, text: "صورة الخلفية", text_font: f_title }
+                    - switch:
+                        id: wallpaper_sw
+                        align: LEFT_MID
+                        x: 30
+                        width: 110
+                        height: 56
+                        on_change:
+                          - lambda: 'id(wallpaper_on) = x;'
+                          - script.execute: apply_theme
 
     # ---------------- updates ----------------
     - id: page_set_updates
@@ -305,7 +469,7 @@ lvgl:
             y: 500
             width: 380
             height: 84
-            bg_color: c_accent
+            styles: st_accent
             on_click:
               - lvgl.label.update: { id: upd_status, text: "جاري البحث عن تحديث..." }
               - script.execute: check_updates
@@ -326,7 +490,10 @@ script:
           bool h24 = id(clock_24h).state;
           if (h24) lv_obj_add_state(id(time_24h_sw), LV_STATE_CHECKED); else lv_obj_clear_state(id(time_24h_sw), LV_STATE_CHECKED);
           lv_label_set_text(id(set_time_val), h24 ? "24 ساعة" : "12 ساعة");
-          lv_label_set_text(id(set_display_val), lv_label_get_text(id(bright_val)));
+          lv_label_set_text(id(set_display_val), P4_THEMES[id(theme_idx) < (int) P4_THEME_COUNT ? id(theme_idx) : 0].name);
+          lv_obj_t *tb[] = {id(theme_btn_0), id(theme_btn_1), id(theme_btn_2), id(theme_btn_3), id(theme_btn_4), id(theme_btn_5)};
+          for (int i = 0; i < 6; i++) { if (i == id(theme_idx)) lv_obj_add_state(tb[i], LV_STATE_CHECKED); else lv_obj_clear_state(tb[i], LV_STATE_CHECKED); }
+          if (id(wallpaper_on)) lv_obj_add_state(id(wallpaper_sw), LV_STATE_CHECKED); else lv_obj_clear_state(id(wallpaper_sw), LV_STATE_CHECKED);
 
   - id: !extend ev_minute
     then:
