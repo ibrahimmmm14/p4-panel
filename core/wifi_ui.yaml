@@ -53,17 +53,17 @@ script:
             "ذ","ئ","ء","ؤ","ر","ى","ة","و","ز","ظ","د", "\n",
             "abc", "1#", LV_SYMBOL_LEFT, " ", LV_SYMBOL_RIGHT, LV_SYMBOL_KEYBOARD, ""
           };
-          #define K 4
-          #define S (LV_BUTTONMATRIX_CTRL_CHECKED | LV_BUTTONMATRIX_CTRL_NO_REPEAT | LV_BUTTONMATRIX_CTRL_CLICK_TRIG)
-          static const lv_buttonmatrix_ctrl_t ar_ctrl[] = {
-            K,K,K,K,K,K,K,K,K,K,K, (lv_buttonmatrix_ctrl_t)(LV_BUTTONMATRIX_CTRL_CHECKED | 6),
-            K,K,K,K,K,K,K,K,K,K,K, (lv_buttonmatrix_ctrl_t)(LV_BUTTONMATRIX_CTRL_CHECKED | 6),
+          using C = lv_buttonmatrix_ctrl_t;
+          const C K = (C) 4;
+          const C BS = (C) (LV_BUTTONMATRIX_CTRL_CHECKED | 6);
+          const C SP = (C) (LV_BUTTONMATRIX_CTRL_CHECKED | LV_BUTTONMATRIX_CTRL_NO_REPEAT | LV_BUTTONMATRIX_CTRL_CLICK_TRIG);
+          static const C ar_ctrl[] = {
+            K,K,K,K,K,K,K,K,K,K,K, BS,
+            K,K,K,K,K,K,K,K,K,K,K, BS,
             K,K,K,K,K,K,K,K,K,K,K,
-            (lv_buttonmatrix_ctrl_t)(S | 3), (lv_buttonmatrix_ctrl_t)(S | 3), (lv_buttonmatrix_ctrl_t)(LV_BUTTONMATRIX_CTRL_CHECKED | 2),
-            12, (lv_buttonmatrix_ctrl_t)(LV_BUTTONMATRIX_CTRL_CHECKED | 2), (lv_buttonmatrix_ctrl_t)(S | 2)
+            (C)(SP | 3), (C)(SP | 3), (C)(LV_BUTTONMATRIX_CTRL_CHECKED | 2),
+            (C) 12, (C)(LV_BUTTONMATRIX_CTRL_CHECKED | 2), (C)(SP | 2)
           };
-          #undef K
-          #undef S
           lv_keyboard_set_map(id(wifi_kb)->obj, LV_KEYBOARD_MODE_USER_1, ar_map, ar_ctrl);
 
 esphome:
@@ -145,7 +145,7 @@ lvgl:
             height: 64
             checkable: true
             on_value:
-              - lambda: 'lv_textarea_set_password_mode(id(wifi_pw)->obj, !x);'
+              - lambda: 'lv_textarea_set_password_mode(id(wifi_pw), !x);'
             widgets:
               - label: { align: CENTER, text: "" }
         - button:
@@ -173,7 +173,7 @@ lvgl:
                     char buf[64];
                     lv_dropdown_get_selected_str(id(wifi_dd)->obj, buf, sizeof(buf));
                     return std::string(buf);
-                  password: !lambda 'return std::string(lv_textarea_get_text(id(wifi_pw)->obj));'
+                  password: !lambda 'return std::string(lv_textarea_get_text(id(wifi_pw)));'
                   save: true
                   timeout: 30s
                   on_connect:
