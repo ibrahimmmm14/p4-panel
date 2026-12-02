@@ -1,9 +1,23 @@
 # =============================================================================
-# APP: Notes — edit the text below (substitutions) and push.
+# APP: Notes — written on the panel with the on-screen keyboard (Arabic / English)
+# and saved on the panel. The first line shows on the home-screen widget.
 # =============================================================================
-substitutions:
-  note_of_the_day: "اشتري عيش · كلم ماما"
-  notes: "• اشتري عيش\n• كلم ماما\n• ادفع فاتورة النت"
+globals:
+  - id: notes_saved                # the notes text, saved on the panel (max ~700 bytes)
+    type: "std::array<char, 720>"
+    restore_value: true
+  - id: notes_reshaping            # guard while the typed text is being re-joined
+    type: bool
+    initial_value: "false"
+
+esphome:
+  on_boot:
+    - priority: -100
+      then:
+        - lambda: |-
+            p4_keyboard_add_arabic(id(notes_kb)->obj);
+            lv_keyboard_set_mode(id(notes_kb)->obj, LV_KEYBOARD_MODE_USER_1);   // Arabic first
+        - script.execute: notes_show
 
 lvgl:
   pages:
@@ -12,7 +26,7 @@ lvgl:
         - obj:
             id: !extend home_widgets
             widgets:
-              - !include { file: _parts/card.yaml, vars: { key: note, page: page_notes, icon: "\U000F11D7", color: c_purple, title: "ملاحظة اليوم", sub: "${note_of_the_day}" } }
+              - !include { file: _parts/card.yaml, vars: { key: note, page: page_notes, icon: "\U000F11D7", color: c_purple, title: "ملاحظات", sub: "اضغط عشان تكتب ملاحظة" } }
         - obj:
             id: !extend dock
             widgets:
@@ -23,19 +37,158 @@ lvgl:
       scrollable: false
       widgets:
         - !include { file: _parts/app_header.yaml, vars: { title: "ملاحظات", back: page_home } }
+        # ---- reading ----
         - obj:
+            id: notes_view_box
             align: TOP_MID
-            y: 170
+            y: 160
             width: 1160
-            height: 580
+            height: 500
             radius: 28
             bg_color: c_glass
             bg_opa: 7%
-            pad_all: 36
+            pad_all: 32
             widgets:
               - label:
+                  id: notes_view
                   width: 100%
                   long_mode: WRAP
                   text_align: RIGHT
                   text_font: f_title
-                  text: "${notes}"
+                  text: ""
+        - button:
+            id: notes_edit_btn
+            align: BOTTOM_MID
+            y: -30
+            width: 300
+            height: 84
+            styles: st_accent
+            on_click:
+              - script.execute: notes_edit
+            widgets:
+              - label: { align: CENTER, text: "تعديل", text_font: f_title }
+        # ---- writing ----
+        - textarea:
+            id: notes_ta
+            hidden: true
+            align: TOP_RIGHT
+            x: -40
+            y: 150
+            width: 900
+            height: 196
+            max_length: 340          # ~700 bytes of Arabic
+            text_font: f_body
+            text_color: c_text
+            bg_color: c_card
+            border_width: 0
+            radius: 18
+            text_align: RIGHT
+            placeholder_text: "..."
+            on_change:
+              - lambda: |-
+                  // Re-join Arabic letters as they are typed
+                  if (id(notes_reshaping)) return;
+                  id(notes_reshaping) = true;
+                  lv_obj_t *ta = id(notes_ta);
+                  std::string plain = p4_deshape(lv_textarea_get_text(ta));
+                  lv_textarea_set_text(ta, plain.c_str());
+                  id(notes_reshaping) = false;
+        - obj:
+            id: notes_edit_btns
+            hidden: true
+            align: TOP_LEFT
+            x: 40
+            y: 150
+            width: 260
+            height: 196
+            styles: st_transparent
+            scrollable: false
+            layout:
+              type: FLEX
+              flex_flow: COLUMN
+              pad_row: 10
+            widgets:
+              - button:
+                  width: 100%
+                  height: 92
+                  styles: st_accent
+                  on_click:
+                    - script.execute: notes_save
+                  widgets:
+                    - label: { align: CENTER, text: "حفظ", text_font: f_title }
+              - obj:
+                  width: 100%
+                  height: 92
+                  styles: st_transparent
+                  scrollable: false
+                  widgets:
+                    - button:
+                        align: LEFT_MID
+                        width: 125
+                        height: 92
+                        on_click:
+                          - script.execute: notes_show
+                        widgets:
+                          - label: { align: CENTER, text: "إلغاء" }
+                    - button:
+                        align: RIGHT_MID
+                        width: 125
+                        height: 92
+                        on_click:
+                          - lambda: 'p4_keyboard_toggle_lang(id(notes_kb)->obj);'
+                        widgets:
+                          - label: { align: CENTER, text: "ع/EN", base_dir: LTR }
+        - keyboard:
+            id: notes_kb
+            textarea: notes_ta
+            mode: TEXT_LOWER
+            hidden: true
+            align: BOTTOM_MID
+            width: 100%
+            height: 440
+            bg_color: c_bg
+            items:
+              text_font: f_body
+              bg_color: c_card
+              text_color: c_text
+              radius: 12
+              pressed:
+                bg_color: c_card2
+              checked:
+                bg_color: c_card2
+                text_color: c_text
+
+script:
+  # Reading mode + update the home widget
+  - id: notes_show
+    then:
+      - lambda: |-
+          const char *txt = id(notes_saved).data();
+          bool empty = txt[0] == 0;
+          lv_label_set_text(id(notes_view), empty ? "مفيش ملاحظات لسه. اضغط تعديل واكتب." : txt);
+          std::string first(txt);
+          auto nl = first.find('\n');
+          if (nl != std::string::npos) first = first.substr(0, nl);
+          lv_label_set_text(id(note_sub), empty ? "اضغط عشان تكتب ملاحظة" : first.c_str());
+          for (auto *o : {id(notes_ta), id(notes_edit_btns), id(notes_kb)->obj}) lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
+          for (auto *o : {id(notes_view_box), id(notes_edit_btn)}) lv_obj_clear_flag(o, LV_OBJ_FLAG_HIDDEN);
+
+  # Writing mode
+  - id: notes_edit
+    then:
+      - lambda: |-
+          id(notes_reshaping) = true;
+          lv_textarea_set_text(id(notes_ta), id(notes_saved).data());
+          id(notes_reshaping) = false;
+          for (auto *o : {id(notes_view_box), id(notes_edit_btn)}) lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
+          for (auto *o : {id(notes_ta), id(notes_edit_btns), id(notes_kb)->obj}) lv_obj_clear_flag(o, LV_OBJ_FLAG_HIDDEN);
+          lv_obj_add_state(id(notes_ta), LV_STATE_FOCUSED);
+
+  - id: notes_save
+    then:
+      - lambda: |-
+          std::string plain = p4_deshape(lv_textarea_get_text(id(notes_ta)));
+          auto &buf = id(notes_saved);
+          buf.fill(0);
+          strncpy(buf.data(), plain.c_str(), buf.size() - 1);
+      - script.execute: notes_show

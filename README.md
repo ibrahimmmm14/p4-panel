@@ -17,6 +17,7 @@ No downloads, no cables, no Home Assistant needed.
 | `core/ui.yaml` | home screen, status bar, dock, styles, events | yes |
 | `core/theme.yaml` | colours, fonts (IBM Plex Sans Arabic), icons | yes |
 | `core/regions.h` | cities for Settings > Region (weather, prayer times, time zone) | yes |
+| `wallpapers/` | home wallpaper (`wallpaper1.jpg`, replace it to change the picture) | yes |
 | `sim/` | PC simulator: renders every screen to a picture | tool |
 | `panel.yaml` | entry point for the real panel | settings only |
 | `core/device.yaml` | touch, rotation, Wi-Fi radio, backlight glue | no |
@@ -33,8 +34,9 @@ No downloads, no cables, no Home Assistant needed.
 | الساعة | big clock + Gregorian + Hijri date | full-screen clock |
 | الطقس | temperature, sky, max/min (open-meteo) | details |
 | الصلاة | next prayer + countdown (aladhan) | all 6 times, next one highlighted |
-| ملاحظات | note of the day | notes list (edit `apps/notes.yaml`) |
-| الإعدادات | — | Wi-Fi (Arabic/English keyboard), clock 12/24h, region, brightness, updates |
+| ملاحظات | first line of the note | write/edit the note on the panel (Arabic/English keyboard) |
+| المنبه | next alarm + time left | 3 alarms (on/off, set time), ringing screen with stop / snooze 5 min |
+| الإعدادات | — | Wi-Fi (keyboard, saved networks list), clock 12/24h, region, brightness, colour theme, wallpaper, updates |
 
 ## One-time setup
 1. Create a **public** GitHub repo and push this folder to it.

@@ -8,4 +8,5 @@ packages:
   weather:  !include weather.yaml
   prayer:   !include prayer.yaml
   notes:    !include notes.yaml
+  alarm:    !include alarm.yaml
   settings: !include settings.yaml   # system app (Wi-Fi, time, region, screen, updates) — keep it
