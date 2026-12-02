@@ -37,8 +37,13 @@ Shared pieces apps use:
   from the header.
 - Clock: internet time (SNTP) is written into the RX8025T RTC chip on every sync and read back at boot,
   so the clock keeps going without internet (`core/device.yaml`).
-- Sound: `rtttl` id `beeper` on the ES8311 speaker; switch `speaker_amp` must be on while playing
-  (see `alarm_sound_start` in core/device.yaml, faked in `sim/stubs.yaml`).
+- Sound (core/device.yaml, faked in `sim/stubs.yaml`): ES8311 -> `speaker_out`, fed by `audio_mixer`
+  (rtttl `beeper` for the alarm tone + media_player `adhan_player` for MP3 URLs through a resampler).
+  Scripts: `set_volume(level)` (global, `id(sound_volume)`), `alarm_sound_start(level)` / `alarm_sound_stop`,
+  `adhan_play(voice)` / `adhan_stop`. Switch `speaker_amp` must be on while playing (the scripts do it).
+  Adhan voices (name + MP3 URL) = `P4_ADHANS` in core/regions.h.
+- Battery: `id(battery_charging)` is estimated from the voltage (no charge pin on this board), see core/battery.yaml.
+- Lists of rows (alarms, notes) are fixed hidden rows `xxx_row_0..N-1` shown by a refresh script.
 
 ## Arabic text — read before writing labels
 - Fonts `f_title` / `f_card_title` / `f_body` / `f_small` (IBM Plex Sans Arabic) contain the Arabic

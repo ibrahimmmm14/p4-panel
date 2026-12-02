@@ -75,9 +75,23 @@ script:
           id: backlight
           brightness: !lambda 'return level / 100.0f;'
 
-  # Alarm sound (apps/alarm.yaml). sim/stubs.yaml fakes these.
-  - id: alarm_sound_start
+  # ---- Sound (sim/stubs.yaml fakes these) ----
+  # Speaker volume 0-100 (Settings > Sound). Saved in sound_volume.
+  - id: set_volume
+    parameters:
+      level: int
     then:
+      - speaker.volume_set:
+          id: speaker_out
+          volume: !lambda 'return level / 100.0f;'
+  # Alarm tone, at the alarm's own volume, until alarm_ringing goes false.
+  - id: alarm_sound_start
+    parameters:
+      level: int
+    then:
+      - speaker.volume_set:
+          id: speaker_out
+          volume: !lambda 'return level / 100.0f;'
       - switch.turn_on: speaker_amp
       - while:
           condition:
@@ -89,11 +103,48 @@ script:
                   not: rtttl.is_playing
                 timeout: 5s
             - delay: 200ms
-      - switch.turn_off: speaker_amp
   - id: alarm_sound_stop
     then:
       - rtttl.stop
-      - switch.turn_off: speaker_amp
+      - script.execute: { id: set_volume, level: !lambda 'return id(sound_volume);' }
+      - if:
+          condition:
+            lambda: 'return id(adhan_player)->state == media_player::MEDIA_PLAYER_STATE_IDLE;'
+          then:
+            - switch.turn_off: speaker_amp
+  # Adhan: streams one of the two recordings (P4_ADHANS in core/regions.h) from the internet.
+  - id: adhan_play
+    mode: restart
+    parameters:
+      voice: int
+    then:
+      - script.execute: { id: set_volume, level: !lambda 'return id(sound_volume);' }
+      - switch.turn_on: speaker_amp
+      - media_player.play_media:
+          id: adhan_player
+          announcement: true
+          media_url: !lambda 'return std::string(p4_adhan(voice).url);'
+      - delay: 3s
+      - wait_until:
+          condition:
+            lambda: 'return id(adhan_player)->state == media_player::MEDIA_PLAYER_STATE_IDLE;'
+          timeout: 6min
+      - if:
+          condition:
+            lambda: 'return !id(alarm_ringing);'
+          then:
+            - switch.turn_off: speaker_amp
+  - id: adhan_stop
+    then:
+      - script.stop: adhan_play
+      - media_player.stop:
+          id: adhan_player
+          announcement: true
+      - if:
+          condition:
+            lambda: 'return !id(alarm_ringing);'
+          then:
+            - switch.turn_off: speaker_amp
 
   - id: check_updates
     then:
@@ -157,7 +208,9 @@ time:
     on_time_sync:
       - rx8025t.write_time: rtc_time
 
-# ---- Speaker: ES8311 codec -> NS4150 amp (enable GPIO20) -> CN3. Used by the alarm app ----
+# ---- Speaker: ES8311 codec -> NS4150 amp (enable GPIO20) -> CN3 ----
+# speaker_out (I2S) <- audio_mixer <- mix_tones (rtttl: alarm)
+#                                  <- mix_media <- res_media (resampler) <- adhan_player (MP3 from a URL)
 i2s_audio:
   - id: i2s_out
     i2s_lrclk_pin: GPIO10
@@ -182,6 +235,29 @@ speaker:
     channel: mono
     sample_rate: 16000
     bits_per_sample: 16bit
+  - platform: mixer
+    id: audio_mixer
+    output_speaker: speaker_out
+    num_channels: 1
+    source_speakers:
+      - id: mix_media
+      - id: mix_tones
+  - platform: resampler
+    id: res_media
+    output_speaker: mix_media
+
+media_player:
+  - platform: speaker
+    id: adhan_player
+    name: "Adhan"
+    internal: true
+    buffer_size: 300000
+    volume_initial: 1.0
+    announcement_pipeline:
+      speaker: res_media
+      format: MP3
+      num_channels: 1
+      sample_rate: 16000
 
 switch:
   - platform: gpio
@@ -192,7 +268,7 @@ switch:
 
 rtttl:
   id: beeper
-  speaker: speaker_out
+  speaker: mix_tones
   gain: 0.8
 
 esphome:

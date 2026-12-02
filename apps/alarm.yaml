@@ -1,27 +1,42 @@
 # =============================================================================
-# APP: Alarm — 3 alarms, every day. Rings on the speaker with a full-screen
-# "stop / snooze" page. Saved on the panel. Sound = scripts alarm_sound_start /
-# alarm_sound_stop (core/device.yaml).
+# APP: Alarm — up to 6 alarms ("+ إضافة منبه"), each with its own week days and
+# volume. Rings on the speaker with a full-screen "stop / snooze" page. Saved on
+# the panel. Sound = scripts alarm_sound_start / alarm_sound_stop (core/device.yaml).
 # =============================================================================
 globals:
-  - id: alarm_h
-    type: "std::array<int, 3>"
+  - id: alarm_used              # slot in use
+    type: "std::array<bool, 6>"
     restore_value: true
-    initial_value: "{6, 7, 8}"
-  - id: alarm_m
-    type: "std::array<int, 3>"
+    initial_value: "{false, false, false, false, false, false}"
+  - id: alarm_h              # hour
+    type: "std::array<int, 6>"
     restore_value: true
-    initial_value: "{0, 0, 0}"
-  - id: alarm_on
-    type: "std::array<bool, 3>"
+    initial_value: "{7, 7, 7, 7, 7, 7}"
+  - id: alarm_m              # minute
+    type: "std::array<int, 6>"
     restore_value: true
-    initial_value: "{false, false, false}"
-  - id: alarm_editing              # which alarm the editor is changing
+    initial_value: "{0, 0, 0, 0, 0, 0}"
+  - id: alarm_on              # switched on
+    type: "std::array<bool, 6>"
+    restore_value: true
+    initial_value: "{false, false, false, false, false, false}"
+  - id: alarm_days              # bit d = day d (0 = Sunday)
+    type: "std::array<int, 6>"
+    restore_value: true
+    initial_value: "{127, 127, 127, 127, 127, 127}"
+  - id: alarm_vol              # volume 10-100
+    type: "std::array<int, 6>"
+    restore_value: true
+    initial_value: "{80, 80, 80, 80, 80, 80}"
+  - id: alarm_editing              # slot the editor is changing, -1 = new alarm
     type: int
-    initial_value: "0"
+    initial_value: "-1"
   - id: alarm_ringing
     type: bool
     initial_value: "false"
+  - id: alarm_ring_idx             # alarm that is ringing (for its volume)
+    type: int
+    initial_value: "0"
   - id: alarm_snooze_at            # minute of day for a snoozed alarm, -1 = none
     type: int
     initial_value: "-1"
@@ -56,19 +71,35 @@ lvgl:
       scrollable: false
       widgets:
         - !include { file: _parts/app_header.yaml, vars: { title: "المنبه", back: page_home } }
+        - button:
+            id: alarm_add_btn
+            align: TOP_LEFT
+            x: 40
+            y: 66
+            width: 260
+            height: 72
+            styles: st_accent
+            on_click:
+              - script.execute: { id: alarm_edit, idx: -1 }
+            widgets:
+              - label: { align: CENTER, text: "+ إضافة منبه", text_font: f_body }
+        - label: { id: alarm_empty, align: CENTER, text: "مفيش منبهات. اضغط + إضافة منبه", text_color: c_muted }
         - obj:
             align: TOP_MID
             y: 160
-            width: 1000
-            height: 420
+            width: 1080
+            height: 620
             styles: st_transparent
-            scrollable: false
+            scrollbar_mode: "OFF"
+            scroll_dir: VER
             layout:
               type: FLEX
               flex_flow: COLUMN
-              pad_row: 16
+              pad_row: 14
             widgets:
               - obj:
+                  id: alarm_row_0
+                  hidden: true
                   styles: st_row
                   width: 100%
                   height: 120
@@ -76,15 +107,16 @@ lvgl:
                   widgets:
                     - button:
                         align: RIGHT_MID
-                        x: -20
-                        width: 560
-                        height: 100
+                        x: -10
+                        width: 720
+                        height: 110
                         bg_opa: TRANSP
+                        shadow_width: 0
                         on_click:
                           - script.execute: { id: alarm_edit, idx: 0 }
                         widgets:
                           - label: { id: alarm_time_0, align: RIGHT_MID, x: -10, text: "--:--", text_font: f_clock, clickable: false }
-                    - label: { id: alarm_info_0, align: CENTER, x: -60, text: "", text_color: c_muted }
+                          - label: { id: alarm_info_0, align: LEFT_MID, x: 10, width: 330, text: "", text_color: c_muted, text_align: RIGHT, long_mode: DOT, clickable: false }
                     - switch:
                         id: alarm_sw_0
                         align: LEFT_MID
@@ -95,6 +127,8 @@ lvgl:
                           - lambda: 'id(alarm_on)[0] = x;'
                           - script.execute: alarm_refresh
               - obj:
+                  id: alarm_row_1
+                  hidden: true
                   styles: st_row
                   width: 100%
                   height: 120
@@ -102,15 +136,16 @@ lvgl:
                   widgets:
                     - button:
                         align: RIGHT_MID
-                        x: -20
-                        width: 560
-                        height: 100
+                        x: -10
+                        width: 720
+                        height: 110
                         bg_opa: TRANSP
+                        shadow_width: 0
                         on_click:
                           - script.execute: { id: alarm_edit, idx: 1 }
                         widgets:
                           - label: { id: alarm_time_1, align: RIGHT_MID, x: -10, text: "--:--", text_font: f_clock, clickable: false }
-                    - label: { id: alarm_info_1, align: CENTER, x: -60, text: "", text_color: c_muted }
+                          - label: { id: alarm_info_1, align: LEFT_MID, x: 10, width: 330, text: "", text_color: c_muted, text_align: RIGHT, long_mode: DOT, clickable: false }
                     - switch:
                         id: alarm_sw_1
                         align: LEFT_MID
@@ -121,6 +156,8 @@ lvgl:
                           - lambda: 'id(alarm_on)[1] = x;'
                           - script.execute: alarm_refresh
               - obj:
+                  id: alarm_row_2
+                  hidden: true
                   styles: st_row
                   width: 100%
                   height: 120
@@ -128,15 +165,16 @@ lvgl:
                   widgets:
                     - button:
                         align: RIGHT_MID
-                        x: -20
-                        width: 560
-                        height: 100
+                        x: -10
+                        width: 720
+                        height: 110
                         bg_opa: TRANSP
+                        shadow_width: 0
                         on_click:
                           - script.execute: { id: alarm_edit, idx: 2 }
                         widgets:
                           - label: { id: alarm_time_2, align: RIGHT_MID, x: -10, text: "--:--", text_font: f_clock, clickable: false }
-                    - label: { id: alarm_info_2, align: CENTER, x: -60, text: "", text_color: c_muted }
+                          - label: { id: alarm_info_2, align: LEFT_MID, x: 10, width: 330, text: "", text_color: c_muted, text_align: RIGHT, long_mode: DOT, clickable: false }
                     - switch:
                         id: alarm_sw_2
                         align: LEFT_MID
@@ -146,45 +184,114 @@ lvgl:
                         on_change:
                           - lambda: 'id(alarm_on)[2] = x;'
                           - script.execute: alarm_refresh
-        - label:
-            align: TOP_MID
-            y: 600
-            text: "اضغط على الوقت عشان تغيّره"
-            text_color: c_muted
-        # ---- time editor (on top of the list) ----
+              - obj:
+                  id: alarm_row_3
+                  hidden: true
+                  styles: st_row
+                  width: 100%
+                  height: 120
+                  scrollable: false
+                  widgets:
+                    - button:
+                        align: RIGHT_MID
+                        x: -10
+                        width: 720
+                        height: 110
+                        bg_opa: TRANSP
+                        shadow_width: 0
+                        on_click:
+                          - script.execute: { id: alarm_edit, idx: 3 }
+                        widgets:
+                          - label: { id: alarm_time_3, align: RIGHT_MID, x: -10, text: "--:--", text_font: f_clock, clickable: false }
+                          - label: { id: alarm_info_3, align: LEFT_MID, x: 10, width: 330, text: "", text_color: c_muted, text_align: RIGHT, long_mode: DOT, clickable: false }
+                    - switch:
+                        id: alarm_sw_3
+                        align: LEFT_MID
+                        x: 30
+                        width: 110
+                        height: 56
+                        on_change:
+                          - lambda: 'id(alarm_on)[3] = x;'
+                          - script.execute: alarm_refresh
+              - obj:
+                  id: alarm_row_4
+                  hidden: true
+                  styles: st_row
+                  width: 100%
+                  height: 120
+                  scrollable: false
+                  widgets:
+                    - button:
+                        align: RIGHT_MID
+                        x: -10
+                        width: 720
+                        height: 110
+                        bg_opa: TRANSP
+                        shadow_width: 0
+                        on_click:
+                          - script.execute: { id: alarm_edit, idx: 4 }
+                        widgets:
+                          - label: { id: alarm_time_4, align: RIGHT_MID, x: -10, text: "--:--", text_font: f_clock, clickable: false }
+                          - label: { id: alarm_info_4, align: LEFT_MID, x: 10, width: 330, text: "", text_color: c_muted, text_align: RIGHT, long_mode: DOT, clickable: false }
+                    - switch:
+                        id: alarm_sw_4
+                        align: LEFT_MID
+                        x: 30
+                        width: 110
+                        height: 56
+                        on_change:
+                          - lambda: 'id(alarm_on)[4] = x;'
+                          - script.execute: alarm_refresh
+              - obj:
+                  id: alarm_row_5
+                  hidden: true
+                  styles: st_row
+                  width: 100%
+                  height: 120
+                  scrollable: false
+                  widgets:
+                    - button:
+                        align: RIGHT_MID
+                        x: -10
+                        width: 720
+                        height: 110
+                        bg_opa: TRANSP
+                        shadow_width: 0
+                        on_click:
+                          - script.execute: { id: alarm_edit, idx: 5 }
+                        widgets:
+                          - label: { id: alarm_time_5, align: RIGHT_MID, x: -10, text: "--:--", text_font: f_clock, clickable: false }
+                          - label: { id: alarm_info_5, align: LEFT_MID, x: 10, width: 330, text: "", text_color: c_muted, text_align: RIGHT, long_mode: DOT, clickable: false }
+                    - switch:
+                        id: alarm_sw_5
+                        align: LEFT_MID
+                        x: 30
+                        width: 110
+                        height: 56
+                        on_change:
+                          - lambda: 'id(alarm_on)[5] = x;'
+                          - script.execute: alarm_refresh
+
+        # ---- alarm editor (on top of the list) ----
         - obj:
             id: alarm_editor
             hidden: true
             align: CENTER
             y: 40
-            width: 820
-            height: 560
+            width: 1120
+            height: 700
             radius: 32
             bg_color: c_card
+            bg_opa: COVER
+            border_width: 0
             scrollable: false
             widgets:
-              - label: { align: TOP_MID, y: 20, text: "وقت المنبه", text_font: f_title }
-              - roller:
-                  id: alarm_roll_m
-                  align: CENTER
-                  x: 130
-                  y: -10
-                  width: 200
-                  visible_row_count: 3
-                  options: ["00"]
-                  text_font: f_title
-                  text_color: c_muted
-                  bg_opa: TRANSP
-                  border_width: 0
-                  selected:
-                    bg_color: c_accent
-                    text_color: c_white
-              - label: { align: CENTER, y: -10, text: ":", text_font: f_title }
+              - label: { id: alarm_editor_title, align: TOP_MID, y: 16, text: "منبه جديد", text_font: f_title }
               - roller:
                   id: alarm_roll_h
-                  align: CENTER
+                  align: TOP_MID
                   x: -130
-                  y: -10
+                  y: 70
                   width: 200
                   visible_row_count: 3
                   options: ["00"]
@@ -195,33 +302,171 @@ lvgl:
                   selected:
                     bg_color: c_accent
                     text_color: c_white
+              - label: { align: TOP_MID, y: 140, text: ":", text_font: f_title }
+              - roller:
+                  id: alarm_roll_m
+                  align: TOP_MID
+                  x: 130
+                  y: 70
+                  width: 200
+                  visible_row_count: 3
+                  options: ["00"]
+                  text_font: f_title
+                  text_color: c_muted
+                  bg_opa: TRANSP
+                  border_width: 0
+                  selected:
+                    bg_color: c_accent
+                    text_color: c_white
+              - obj:
+                  align: TOP_MID
+                  y: 300
+                  width: 1040
+                  height: 90
+                  styles: st_transparent
+                  scrollable: false
+                  base_dir: RTL
+                  layout:
+                    type: FLEX
+                    flex_flow: ROW
+                    flex_align_main: SPACE_EVENLY
+                    flex_align_cross: CENTER
+                  widgets:
+                    - button:
+                        id: alarm_day_0
+                        width: 128
+                        height: 70
+                        radius: 18
+                        checkable: true
+                        bg_color: c_card2
+                        bg_opa: COVER
+                        checked:
+                          bg_color: c_accent
+                        widgets:
+                          - label: { align: CENTER, text: "أحد", text_font: f_small, clickable: false }
+                    - button:
+                        id: alarm_day_1
+                        width: 128
+                        height: 70
+                        radius: 18
+                        checkable: true
+                        bg_color: c_card2
+                        bg_opa: COVER
+                        checked:
+                          bg_color: c_accent
+                        widgets:
+                          - label: { align: CENTER, text: "اثنين", text_font: f_small, clickable: false }
+                    - button:
+                        id: alarm_day_2
+                        width: 128
+                        height: 70
+                        radius: 18
+                        checkable: true
+                        bg_color: c_card2
+                        bg_opa: COVER
+                        checked:
+                          bg_color: c_accent
+                        widgets:
+                          - label: { align: CENTER, text: "ثلاثاء", text_font: f_small, clickable: false }
+                    - button:
+                        id: alarm_day_3
+                        width: 128
+                        height: 70
+                        radius: 18
+                        checkable: true
+                        bg_color: c_card2
+                        bg_opa: COVER
+                        checked:
+                          bg_color: c_accent
+                        widgets:
+                          - label: { align: CENTER, text: "أربعاء", text_font: f_small, clickable: false }
+                    - button:
+                        id: alarm_day_4
+                        width: 128
+                        height: 70
+                        radius: 18
+                        checkable: true
+                        bg_color: c_card2
+                        bg_opa: COVER
+                        checked:
+                          bg_color: c_accent
+                        widgets:
+                          - label: { align: CENTER, text: "خميس", text_font: f_small, clickable: false }
+                    - button:
+                        id: alarm_day_5
+                        width: 128
+                        height: 70
+                        radius: 18
+                        checkable: true
+                        bg_color: c_card2
+                        bg_opa: COVER
+                        checked:
+                          bg_color: c_accent
+                        widgets:
+                          - label: { align: CENTER, text: "جمعة", text_font: f_small, clickable: false }
+                    - button:
+                        id: alarm_day_6
+                        width: 128
+                        height: 70
+                        radius: 18
+                        checkable: true
+                        bg_color: c_card2
+                        bg_opa: COVER
+                        checked:
+                          bg_color: c_accent
+                        widgets:
+                          - label: { align: CENTER, text: "سبت", text_font: f_small, clickable: false }
+
+              - label: { align: TOP_RIGHT, x: -50, y: 420, text: "قوة الصوت", text_font: f_body }
+              - label: { id: alarm_vol_lbl, align: TOP_LEFT, x: 50, y: 420, text: "80%", text_color: c_muted }
+              - slider:
+                  id: alarm_vol_slider
+                  align: TOP_MID
+                  y: 480
+                  width: 1000
+                  height: 20
+                  min_value: 10
+                  max_value: 100
+                  value: 80
+                  on_value:
+                    - lambda: 'lv_label_set_text(id(alarm_vol_lbl), str_sprintf("%d%%", (int) x).c_str());'
               - button:
                   align: BOTTOM_RIGHT
                   x: -40
-                  y: -30
+                  y: -28
                   width: 340
                   height: 84
                   styles: st_accent
                   on_click:
-                    - lambda: |-
-                        int i = id(alarm_editing);
-                        id(alarm_h)[i] = lv_roller_get_selected(id(alarm_roll_h)->obj);
-                        id(alarm_m)[i] = lv_roller_get_selected(id(alarm_roll_m)->obj);
-                        id(alarm_on)[i] = true;
-                    - lvgl.widget.hide: alarm_editor
-                    - script.execute: alarm_refresh
+                    - script.execute: alarm_save
                   widgets:
                     - label: { align: CENTER, text: "حفظ وتشغيل", text_font: f_title }
               - button:
-                  align: BOTTOM_LEFT
-                  x: 40
-                  y: -30
-                  width: 340
+                  align: BOTTOM_MID
+                  y: -28
+                  width: 260
                   height: 84
                   on_click:
                     - lvgl.widget.hide: alarm_editor
                   widgets:
                     - label: { align: CENTER, text: "إلغاء", text_font: f_title }
+              - button:
+                  id: alarm_del_btn
+                  align: BOTTOM_LEFT
+                  x: 40
+                  y: -28
+                  width: 260
+                  height: 84
+                  bg_color: c_red
+                  bg_opa: 35%
+                  on_click:
+                    - lambda: |-
+                        int i = id(alarm_editing);
+                        if (i >= 0 && i < 6) { id(alarm_used)[i] = false; id(alarm_on)[i] = false; }
+                    - lvgl.widget.hide: alarm_editor
+                    - script.execute: alarm_refresh
+                  widgets:
+                    - label: { align: CENTER, text: "حذف", text_font: f_title }
 
     # ---- full-screen ringing page ----
     - id: page_alarm_ring
@@ -261,46 +506,97 @@ lvgl:
               - label: { align: CENTER, text: "غفوة 5 دقايق", text_font: f_title }
 
 script:
+  # Open the editor for slot idx (-1 = new alarm)
   - id: alarm_edit
     parameters:
       idx: int
     then:
       - lambda: |-
+          bool is_new = idx < 0;
+          if (is_new) {
+            int used = 0;
+            for (int i = 0; i < 6; i++) used += id(alarm_used)[i];
+            if (used >= 6) return;    // full
+          }
           id(alarm_editing) = idx;
-          lv_roller_set_selected(id(alarm_roll_h)->obj, id(alarm_h)[idx], LV_ANIM_OFF);
-          lv_roller_set_selected(id(alarm_roll_m)->obj, id(alarm_m)[idx], LV_ANIM_OFF);
-      - lvgl.widget.show: alarm_editor
+          int h = is_new ? 7 : id(alarm_h)[idx], m = is_new ? 0 : id(alarm_m)[idx];
+          int days = is_new ? 0x7F : id(alarm_days)[idx], vol = is_new ? 80 : id(alarm_vol)[idx];
+          lv_roller_set_selected(id(alarm_roll_h)->obj, h, LV_ANIM_OFF);
+          lv_roller_set_selected(id(alarm_roll_m)->obj, m, LV_ANIM_OFF);
+          lv_obj_t *db[] = {id(alarm_day_0), id(alarm_day_1), id(alarm_day_2), id(alarm_day_3), id(alarm_day_4), id(alarm_day_5), id(alarm_day_6)};
+          for (int d = 0; d < 7; d++) {
+            if (days & (1 << d)) lv_obj_add_state(db[d], LV_STATE_CHECKED); else lv_obj_clear_state(db[d], LV_STATE_CHECKED);
+          }
+          lv_slider_set_value(id(alarm_vol_slider), vol, LV_ANIM_OFF);
+          lv_label_set_text(id(alarm_vol_lbl), str_sprintf("%d%%", vol).c_str());
+          lv_label_set_text(id(alarm_editor_title), is_new ? "منبه جديد" : "تعديل المنبه");
+          if (is_new) lv_obj_add_flag(id(alarm_del_btn), LV_OBJ_FLAG_HIDDEN); else lv_obj_clear_flag(id(alarm_del_btn), LV_OBJ_FLAG_HIDDEN);
+          lv_obj_clear_flag(id(alarm_editor), LV_OBJ_FLAG_HIDDEN);
 
-  # Labels, switches, home widget
+  - id: alarm_save
+    then:
+      - lambda: |-
+          int i = id(alarm_editing);
+          if (i < 0) {
+            for (int k = 0; k < 6; k++) if (!id(alarm_used)[k]) { i = k; break; }
+            if (i < 0) return;
+          }
+          lv_obj_t *db[] = {id(alarm_day_0), id(alarm_day_1), id(alarm_day_2), id(alarm_day_3), id(alarm_day_4), id(alarm_day_5), id(alarm_day_6)};
+          int days = 0;
+          for (int d = 0; d < 7; d++) if (lv_obj_has_state(db[d], LV_STATE_CHECKED)) days |= 1 << d;
+          id(alarm_used)[i] = true;
+          id(alarm_h)[i] = lv_roller_get_selected(id(alarm_roll_h)->obj);
+          id(alarm_m)[i] = lv_roller_get_selected(id(alarm_roll_m)->obj);
+          id(alarm_days)[i] = days ? days : 0x7F;
+          id(alarm_vol)[i] = lv_slider_get_value(id(alarm_vol_slider));
+          id(alarm_on)[i] = true;
+      - lvgl.widget.hide: alarm_editor
+      - script.execute: alarm_refresh
+
+  # Rows, switches, home widget
   - id: alarm_refresh
     then:
       - lambda: |-
           bool h24 = id(clock_24h).state;
-          lv_obj_t *tl[] = {id(alarm_time_0), id(alarm_time_1), id(alarm_time_2)};
-          lv_obj_t *il[] = {id(alarm_info_0), id(alarm_info_1), id(alarm_info_2)};
-          lv_obj_t *sw[] = {id(alarm_sw_0), id(alarm_sw_1), id(alarm_sw_2)};
-          for (int i = 0; i < 3; i++) {
+          lv_obj_t *rw[] = {id(alarm_row_0), id(alarm_row_1), id(alarm_row_2), id(alarm_row_3), id(alarm_row_4), id(alarm_row_5)};
+          lv_obj_t *tl[] = {id(alarm_time_0), id(alarm_time_1), id(alarm_time_2), id(alarm_time_3), id(alarm_time_4), id(alarm_time_5)};
+          lv_obj_t *il[] = {id(alarm_info_0), id(alarm_info_1), id(alarm_info_2), id(alarm_info_3), id(alarm_info_4), id(alarm_info_5)};
+          lv_obj_t *sw[] = {id(alarm_sw_0), id(alarm_sw_1), id(alarm_sw_2), id(alarm_sw_3), id(alarm_sw_4), id(alarm_sw_5)};
+          int used = 0;
+          for (int i = 0; i < 6; i++) {
+            if (!id(alarm_used)[i]) { lv_obj_add_flag(rw[i], LV_OBJ_FLAG_HIDDEN); continue; }
+            used++;
+            lv_obj_clear_flag(rw[i], LV_OBJ_FLAG_HIDDEN);
             lv_label_set_text(tl[i], p4_hm(id(alarm_h)[i], id(alarm_m)[i], h24).c_str());
-            lv_label_set_text(il[i], h24 ? "كل يوم" : (id(alarm_h)[i] < 12 ? "صباحًا · كل يوم" : "مساءً · كل يوم"));
+            std::string info = p4_days_text(id(alarm_days)[i]) + "   " + str_sprintf("الصوت %d%%", id(alarm_vol)[i]);
+            lv_label_set_text(il[i], info.c_str());
             if (id(alarm_on)[i]) lv_obj_add_state(sw[i], LV_STATE_CHECKED); else lv_obj_clear_state(sw[i], LV_STATE_CHECKED);
             lv_obj_set_style_text_opa(tl[i], id(alarm_on)[i] ? LV_OPA_COVER : LV_OPA_40, 0);
           }
-          // next alarm for the home widget
+          if (used) lv_obj_add_flag(id(alarm_empty), LV_OBJ_FLAG_HIDDEN); else lv_obj_clear_flag(id(alarm_empty), LV_OBJ_FLAG_HIDDEN);
+          if (used >= 6) lv_obj_add_flag(id(alarm_add_btn), LV_OBJ_FLAG_HIDDEN); else lv_obj_clear_flag(id(alarm_add_btn), LV_OBJ_FLAG_HIDDEN);
+          // next alarm (minutes from now, looking a week ahead) for the home widget
           auto t = id(clock_time).now();
           int now = t.is_valid() ? t.hour * 60 + t.minute : 0;
+          int today = t.is_valid() ? t.day_of_week - 1 : 0;
           int best = -1, best_left = 1 << 30;
-          for (int i = 0; i < 3; i++) {
-            if (!id(alarm_on)[i]) continue;
-            int left = (id(alarm_h)[i] * 60 + id(alarm_m)[i] - now + 24 * 60) % (24 * 60);
-            if (left == 0) left = 24 * 60;
-            if (left < best_left) { best_left = left; best = i; }
+          for (int i = 0; i < 6; i++) {
+            if (!id(alarm_used)[i] || !id(alarm_on)[i]) continue;
+            int at = id(alarm_h)[i] * 60 + id(alarm_m)[i];
+            for (int k = 0; k < 8; k++) {
+              int d = (today + k) % 7, left = k * 24 * 60 + at - now;
+              if (left <= 0 || !(id(alarm_days)[i] & (1 << d))) continue;
+              if (left < best_left) { best_left = left; best = i; }
+              break;
+            }
           }
           if (best < 0) {
             lv_label_set_text(id(alm_title), "المنبه");
             lv_label_set_text(id(alm_sub), "مفيش منبه شغال");
           } else {
             lv_label_set_text(id(alm_title), ("المنبه " + p4_hm(id(alarm_h)[best], id(alarm_m)[best], h24)).c_str());
-            std::string sub = best_left >= 60 ? str_sprintf("بعد %d ساعة و %d دقيقة", best_left / 60, best_left % 60)
+            std::string sub = best_left >= 24 * 60 ? str_sprintf("بعد %d يوم و %d ساعة", best_left / (24 * 60), best_left % (24 * 60) / 60)
+                            : best_left >= 60 ? str_sprintf("بعد %d ساعة و %d دقيقة", best_left / 60, best_left % 60)
                                               : str_sprintf("بعد %d دقيقة", best_left);
             lv_label_set_text(id(alm_sub), sub.c_str());
           }
@@ -311,8 +607,9 @@ script:
           id(alarm_ringing) = true;
           auto t = id(clock_time).now();
           if (t.is_valid()) lv_label_set_text(id(alarm_ring_time), p4_hm(t.hour, t.minute, id(clock_24h).state).c_str());
+      - script.execute: adhan_stop
       - lvgl.page.show: page_alarm_ring
-      - script.execute: alarm_sound_start
+      - script.execute: { id: alarm_sound_start, level: !lambda 'return id(alarm_vol)[id(alarm_ring_idx)];' }
       - delay: 5min                  # stops by itself after 5 minutes
       - script.execute: alarm_stop
 
@@ -330,12 +627,16 @@ script:
       - if:
           condition:
             lambda: |-
+              static int last = -1;
               auto t = id(clock_time).now();
               if (!t.is_valid() || t.second > 5 || id(alarm_ringing)) return false;
               int now = t.hour * 60 + t.minute;
-              if (id(alarm_snooze_at) == now) { id(alarm_snooze_at) = -1; return true; }
-              for (int i = 0; i < 3; i++)
-                if (id(alarm_on)[i] && id(alarm_h)[i] * 60 + id(alarm_m)[i] == now) return true;
+              if (now == last) return false;
+              if (id(alarm_snooze_at) == now) { id(alarm_snooze_at) = -1; last = now; return true; }
+              int day = t.day_of_week - 1;
+              for (int i = 0; i < 6; i++)
+                if (id(alarm_used)[i] && id(alarm_on)[i] && (id(alarm_days)[i] & (1 << day)) &&
+                    id(alarm_h)[i] * 60 + id(alarm_m)[i] == now) { id(alarm_ring_idx) = i; last = now; return true; }
               return false;
           then:
             - script.execute: alarm_ring

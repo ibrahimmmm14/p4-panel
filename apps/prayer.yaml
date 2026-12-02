@@ -1,9 +1,21 @@
 # =============================================================================
 # APP: Prayer times + Hijri date — aladhan.com (free, no key).
 # City + calculation method = Settings > Region (core/regions.h).
+# Adhan at prayer time (on/off + voice) = the panel on the left of the page;
+# sound = scripts adhan_play / adhan_stop (core/device.yaml), voices = P4_ADHANS (core/regions.h).
 # =============================================================================
 globals:
   - { id: prayer_times, type: "std::array<std::string, 6>" }   # fajr, sunrise, dhuhr, asr, maghrib, isha ("HH:MM")
+  - { id: prayer_day, type: int, initial_value: "-1" }          # day of year the times are for (-1 = none yet)
+  - { id: prayer_fails, type: int, initial_value: "0" }
+  - { id: adhan_on, type: bool, restore_value: true, initial_value: "true" }
+  - { id: adhan_voice, type: int, restore_value: true, initial_value: "0" }
+
+esphome:
+  on_boot:
+    - priority: -100
+      then:
+        - script.execute: adhan_refresh
 
 lvgl:
   pages:
@@ -23,11 +35,98 @@ lvgl:
       scrollable: false
       widgets:
         - !include { file: _parts/app_header.yaml, vars: { title: "مواقيت الصلاة", back: page_home } }
-        - label: { id: pr_page_info, align: TOP_MID, y: 150, text: "", text_color: c_muted }
+        - label: { id: pr_page_info, align: TOP_RIGHT, x: -60, y: 150, text: "", text_color: c_muted }
+        # ---- adhan panel (left) ----
         - obj:
-            align: TOP_MID
+            align: TOP_LEFT
+            x: 40
             y: 200
-            width: 900
+            width: 420
+            height: 560
+            radius: 28
+            bg_color: c_glass
+            bg_opa: 7%
+            scrollable: false
+            widgets:
+              - label: { align: TOP_RIGHT, x: -24, y: 24, text: "الأذان", text_font: f_title }
+              - switch:
+                  id: adhan_sw
+                  align: TOP_LEFT
+                  x: 24
+                  y: 26
+                  width: 110
+                  height: 56
+                  on_change:
+                    - lambda: 'id(adhan_on) = x;'
+                    - script.execute: adhan_refresh
+              - label: { id: adhan_info, align: TOP_RIGHT, x: -24, y: 90, width: 360, text: "", text_color: c_muted, text_align: RIGHT, long_mode: WRAP }
+              - label: { align: TOP_RIGHT, x: -24, y: 170, text: "صوت المؤذن", text_font: f_body }
+              - button:
+                  id: adhan_v_0
+                  align: TOP_MID
+                  y: 220
+                  width: 360
+                  height: 76
+                  radius: 18
+                  bg_color: c_teal
+                  bg_opa: 12%
+                  border_color: c_teal
+                  border_width: 0
+                  checked:
+                    bg_color: c_teal
+                    bg_opa: 35%
+                    border_width: 3
+                  on_click:
+                    - lambda: 'id(adhan_voice) = 0;'
+                    - script.execute: adhan_refresh
+                  widgets:
+                    - label: { id: adhan_v_0_lbl, align: CENTER, text: "", text_font: f_body }
+              - button:
+                  id: adhan_v_1
+                  align: TOP_MID
+                  y: 310
+                  width: 360
+                  height: 76
+                  radius: 18
+                  bg_color: c_teal
+                  bg_opa: 12%
+                  border_color: c_teal
+                  border_width: 0
+                  checked:
+                    bg_color: c_teal
+                    bg_opa: 35%
+                    border_width: 3
+                  on_click:
+                    - lambda: 'id(adhan_voice) = 1;'
+                    - script.execute: adhan_refresh
+                  widgets:
+                    - label: { id: adhan_v_1_lbl, align: CENTER, text: "", text_font: f_body }
+              - button:
+                  align: BOTTOM_RIGHT
+                  x: 0
+                  y: 0
+                  width: 160
+                  height: 76
+                  styles: st_accent
+                  on_click:
+                    - script.execute: { id: adhan_play, voice: !lambda 'return id(adhan_voice);' }
+                  widgets:
+                    - label: { align: CENTER, text: "تجربة", text_font: f_body }
+              - button:
+                  align: BOTTOM_LEFT
+                  x: 0
+                  y: 0
+                  width: 160
+                  height: 76
+                  on_click:
+                    - script.execute: adhan_stop
+                  widgets:
+                    - label: { align: CENTER, text: "إيقاف", text_font: f_body }
+        - obj:
+            align: TOP_RIGHT
+            x: -40
+            y: 200
+            width: 760
             height: 560
             radius: 28
             bg_color: c_glass
@@ -120,7 +219,9 @@ lvgl:
                     - label: { id: pr_t_5, align: LEFT_MID, text: "--:--", text_font: f_title }
 
 script:
+  # Download today's times. Retried every 2 minutes until it works (see interval below).
   - id: pr_fetch
+    mode: single
     then:
       - if:
           condition:
@@ -129,10 +230,12 @@ script:
             - http_request.get:
                 url: !lambda |-
                   const P4Region &r = p4_region((int) id(region_sel).state);
-                  return str_sprintf("https://api.aladhan.com/v1/timings?latitude=%.2f&longitude=%.2f&method=%d",
-                                     r.lat, r.lon, r.method);
+                  auto t = id(clock_time).now();
+                  std::string date = t.is_valid() ? str_sprintf("/%02d-%02d-%04d", t.day_of_month, t.month, t.year) : "";
+                  return str_sprintf("https://api.aladhan.com/v1/timings%s?latitude=%.4f&longitude=%.4f&method=%d",
+                                     date.c_str(), r.lat, r.lon, r.method);
                 capture_response: true
-                max_response_buffer_size: 8192
+                max_response_buffer_size: 16384
                 on_response:
                   then:
                     - if:
@@ -140,6 +243,20 @@ script:
                           lambda: 'return response->status_code == 200;'
                         then:
                           - script.execute: { id: pr_apply, body: !lambda 'return body;' }
+                        else:
+                          - lambda: |-
+                              ESP_LOGW("prayer", "aladhan HTTP %d", response->status_code);
+                              id(prayer_fails)++;
+                          - script.execute: pr_show_error
+                on_error:
+                  - lambda: 'id(prayer_fails)++;'
+                  - script.execute: pr_show_error
+
+  - id: pr_show_error
+    then:
+      - lambda: |-
+          if (id(prayer_times)[0].size() >= 5) return;   // old times still shown
+          lv_label_set_text(id(pr_sub), id(prayer_fails) > 2 ? "تعذّر تحميل المواقيت، بحاول تاني..." : "جاري تحميل مواقيت الصلاة...");
 
   # Parse aladhan JSON
   - id: pr_apply
@@ -147,14 +264,28 @@ script:
       body: std::string
     then:
       - lambda: |-
-          json::parse_json(body, [](JsonObject root) -> bool {
+          bool ok = json::parse_json(body, [](JsonObject root) -> bool {
             JsonObject tm = root["data"]["timings"];
+            if (tm.isNull()) return false;
             const char *keys[] = {"Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha"};
-            for (int i = 0; i < 6; i++) id(prayer_times)[i] = std::string(tm[keys[i]] | "").substr(0, 5);
+            std::array<std::string, 6> pt;
+            for (int i = 0; i < 6; i++) {
+              pt[i] = std::string(tm[keys[i]] | "").substr(0, 5);
+              if (pt[i].size() < 5) return false;
+            }
+            id(prayer_times) = pt;
             JsonObject h = root["data"]["date"]["hijri"];
             id(hijri_text) = std::string(h["day"] | "") + " " + (h["month"]["ar"] | "") + " " + (h["year"] | "") + " هـ";
             return true;
           });
+          if (ok) {
+            auto t = id(clock_time).now();
+            id(prayer_day) = t.is_valid() ? t.day_of_year : 0;
+            id(prayer_fails) = 0;
+          } else {
+            ESP_LOGW("prayer", "could not read aladhan answer (%u bytes)", (unsigned) body.size());
+            id(prayer_fails)++;
+          }
       - script.execute: ev_minute
 
   # Every minute: times in the chosen 12/24h format, highlight + countdown to the next prayer
@@ -185,13 +316,50 @@ script:
                                        : str_sprintf("بعد %d دقيقة", left);
           lv_label_set_text(id(pr_title), title.c_str());
           lv_label_set_text(id(pr_sub), sub.c_str());
+      # Adhan at the start of each prayer minute (not sunrise)
+      - if:
+          condition:
+            lambda: |-
+              static int last = -1;
+              auto t = id(clock_time).now();
+              auto &pt = id(prayer_times);
+              if (!id(adhan_on) || !t.is_valid() || t.second > 5 || pt[0].size() < 5 || id(alarm_ringing)) return false;
+              int now = t.hour * 60 + t.minute;
+              if (now == last) return false;
+              for (int i = 0; i < 6; i++) {
+                if (i == 1 || pt[i].size() < 5) continue;
+                if (atoi(pt[i].substr(0, 2).c_str()) * 60 + atoi(pt[i].substr(3, 2).c_str()) == now) { last = now; return true; }
+              }
+              return false;
+          then:
+            - script.execute: { id: adhan_play, voice: !lambda 'return id(adhan_voice);' }
+
+  - id: adhan_refresh
+    then:
+      - lambda: |-
+          if (id(adhan_on)) lv_obj_add_state(id(adhan_sw), LV_STATE_CHECKED); else lv_obj_clear_state(id(adhan_sw), LV_STATE_CHECKED);
+          lv_label_set_text(id(adhan_info), id(adhan_on) ? "الأذان شغال في كل صلاة" : "الأذان مقفول");
+          lv_obj_t *b[] = {id(adhan_v_0), id(adhan_v_1)};
+          lv_obj_t *l[] = {id(adhan_v_0_lbl), id(adhan_v_1_lbl)};
+          for (int i = 0; i < 2; i++) {
+            lv_label_set_text(l[i], p4_adhan(i).name);
+            if (i == id(adhan_voice)) lv_obj_add_state(b[i], LV_STATE_CHECKED); else lv_obj_clear_state(b[i], LV_STATE_CHECKED);
+          }
 
   - id: !extend ev_region
     then:
+      - lambda: 'id(prayer_day) = -1;'
       - script.execute: pr_fetch
 
+# Every 2 minutes: (re)load when there are no times yet or a new day started.
 interval:
-  - interval: 3h
+  - interval: 2min
     startup_delay: 20s
     then:
-      - script.execute: pr_fetch
+      - if:
+          condition:
+            lambda: |-
+              auto t = id(clock_time).now();
+              return id(prayer_day) < 0 || (t.is_valid() && t.day_of_year != id(prayer_day));
+          then:
+            - script.execute: pr_fetch

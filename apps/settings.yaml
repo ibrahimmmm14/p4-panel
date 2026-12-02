@@ -1,8 +1,8 @@
 # =============================================================================
-# APP: Settings (system app — keep it). Wi-Fi, clock, region, screen, updates.
+# APP: Settings (system app — keep it). Wi-Fi, clock, region, screen, sound, updates.
 # Hardware actions (connect Wi-Fi, brightness, check updates) are scripts that
 # core/device.yaml implements on the panel and sim/stubs.yaml fakes in the simulator:
-#   wifi_connect(ssid, password)  wifi_rescan  set_brightness(level)  check_updates
+#   wifi_connect(ssid, password)  wifi_rescan  set_brightness(level)  set_volume(level)  check_updates
 # The Wi-Fi page itself is in apps/settings_wifi.yaml.
 # =============================================================================
 packages:
@@ -49,7 +49,7 @@ lvgl:
               - button:
                   styles: st_row
                   width: 100%
-                  height: 92
+                  height: 84
                   scrollable: false
                   on_click:
                     - lvgl.page.show: { id: page_wifi, animation: FADE_IN, time: 150ms }
@@ -71,7 +71,7 @@ lvgl:
               - button:
                   styles: st_row
                   width: 100%
-                  height: 92
+                  height: 84
                   scrollable: false
                   on_click:
                     - lvgl.page.show: { id: page_set_time, animation: FADE_IN, time: 150ms }
@@ -93,7 +93,7 @@ lvgl:
               - button:
                   styles: st_row
                   width: 100%
-                  height: 92
+                  height: 84
                   scrollable: false
                   on_click:
                     - lvgl.page.show: { id: page_set_region, animation: FADE_IN, time: 150ms }
@@ -115,7 +115,7 @@ lvgl:
               - button:
                   styles: st_row
                   width: 100%
-                  height: 92
+                  height: 84
                   scrollable: false
                   on_click:
                     - lvgl.page.show: { id: page_set_display, animation: FADE_IN, time: 150ms }
@@ -137,7 +137,29 @@ lvgl:
               - button:
                   styles: st_row
                   width: 100%
-                  height: 92
+                  height: 84
+                  scrollable: false
+                  on_click:
+                    - lvgl.page.show: { id: page_set_sound, animation: FADE_IN, time: 150ms }
+                  widgets:
+                    - obj:
+                        align: RIGHT_MID
+                        x: -20
+                        width: 60
+                        height: 60
+                        radius: 18
+                        bg_color: c_teal
+                        clickable: false
+                        scrollable: false
+                        widgets:
+                          - label: { align: CENTER, text: "\U000F057E", text_font: f_icons_dock, text_color: c_white }
+                    - label: { align: RIGHT_MID, x: -104, text: "الصوت", text_font: f_title, clickable: false }
+                    - label: { id: set_sound_val, align: LEFT_MID, x: 64, width: 420, text: "", text_align: LEFT, long_mode: DOT, text_color: c_muted, clickable: false }
+                    - label: { align: LEFT_MID, x: 16, text: "\U000F0141", text_font: f_icons_small, text_color: c_muted, clickable: false }
+              - button:
+                  styles: st_row
+                  width: 100%
+                  height: 84
                   scrollable: false
                   on_click:
                     - lvgl.page.show: { id: page_set_updates, animation: FADE_IN, time: 150ms }
@@ -447,6 +469,58 @@ lvgl:
                           - lambda: 'id(wallpaper_on) = x;'
                           - script.execute: apply_theme
 
+    # ---------------- sound ----------------
+    - id: page_set_sound
+      styles: st_page
+      scrollable: false
+      widgets:
+        - !include { file: _parts/app_header.yaml, vars: { title: "الصوت", back: page_settings } }
+        - obj:
+            align: TOP_MID
+            y: 170
+            width: 1040
+            height: 200
+            styles: st_row
+            scrollable: false
+            widgets:
+              - label: { align: TOP_RIGHT, x: -30, y: 14, text: "مستوى الصوت", text_font: f_title }
+              - label: { id: sound_val, align: TOP_LEFT, x: 30, y: 20, text: "70%", text_color: c_muted }
+              - slider:
+                  id: sound_slider
+                  align: BOTTOM_MID
+                  y: -40
+                  width: 940
+                  height: 20
+                  min_value: 0
+                  max_value: 100
+                  value: 70
+                  on_value:
+                    - lambda: 'lv_label_set_text(id(sound_val), str_sprintf("%d%%", (int) x).c_str());'
+                  on_release:
+                    - lambda: 'id(sound_volume) = (int) x;'
+                    - script.execute: { id: set_volume, level: !lambda 'return id(sound_volume);' }
+                    - script.execute: settings_refresh
+        - label:
+            align: TOP_MID
+            y: 400
+            width: 1000
+            text_align: CENTER
+            long_mode: WRAP
+            text_color: c_muted
+            text: "ده صوت الأذان وأي صوت تاني. المنبه ليه قوة صوت خاصة بيه في تطبيق المنبه."
+        - button:
+            align: TOP_MID
+            y: 480
+            width: 380
+            height: 84
+            styles: st_accent
+            on_click:
+              - script.execute: { id: adhan_play, voice: !lambda 'return id(adhan_voice);' }
+              - delay: 8s
+              - script.execute: adhan_stop
+            widgets:
+              - label: { align: CENTER, text: "جرّب الصوت", text_font: f_title }
+
     # ---------------- updates ----------------
     - id: page_set_updates
       styles: st_page
@@ -494,6 +568,9 @@ script:
           lv_obj_t *tb[] = {id(theme_btn_0), id(theme_btn_1), id(theme_btn_2), id(theme_btn_3), id(theme_btn_4), id(theme_btn_5)};
           for (int i = 0; i < 6; i++) { if (i == id(theme_idx)) lv_obj_add_state(tb[i], LV_STATE_CHECKED); else lv_obj_clear_state(tb[i], LV_STATE_CHECKED); }
           if (id(wallpaper_on)) lv_obj_add_state(id(wallpaper_sw), LV_STATE_CHECKED); else lv_obj_clear_state(id(wallpaper_sw), LV_STATE_CHECKED);
+          lv_label_set_text(id(set_sound_val), str_sprintf("%d%%", id(sound_volume)).c_str());
+          lv_slider_set_value(id(sound_slider), id(sound_volume), LV_ANIM_OFF);
+          lv_label_set_text(id(sound_val), str_sprintf("%d%%", id(sound_volume)).c_str());
 
   - id: !extend ev_minute
     then:

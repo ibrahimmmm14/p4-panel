@@ -33,10 +33,10 @@ No downloads, no cables, no Home Assistant needed.
 |---|---|---|
 | الساعة | big clock + Gregorian + Hijri date | full-screen clock |
 | الطقس | temperature, sky, max/min (open-meteo) | details |
-| الصلاة | next prayer + countdown (aladhan) | all 6 times, next one highlighted |
-| ملاحظات | first line of the note | write/edit the note on the panel (Arabic/English keyboard) |
-| المنبه | next alarm + time left | 3 alarms (on/off, set time), ringing screen with stop / snooze 5 min |
-| الإعدادات | — | Wi-Fi (keyboard, saved networks list), clock 12/24h, region, brightness, colour theme, wallpaper, updates |
+| الصلاة | next prayer + countdown (aladhan) | all 6 times, next one highlighted, adhan on/off + 2 voices |
+| ملاحظات | first open to-do + how many are left | to-do list: add / edit / tick done / delete, with date and time (Arabic/English keyboard) |
+| المنبه | next alarm + time left | up to 6 alarms with week days and volume, ringing screen with stop / snooze 5 min |
+| الإعدادات | — | Wi-Fi (keyboard, saved networks list), clock 12/24h, region, brightness, colour theme, wallpaper, sound volume, updates |
 
 ## One-time setup
 1. Create a **public** GitHub repo and push this folder to it.

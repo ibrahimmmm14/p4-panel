@@ -55,8 +55,20 @@ packages:
 script:
   - id: sim_fake_data
     then:
-      - lvgl.label.update: { id: sb_battery, text: "\U000F0080" }
-      - lvgl.label.update: { id: sb_battery_pct, text: "76%" }
+      - lvgl.label.update: { id: sb_battery, text: "\U000F0084" }
+      - lvgl.label.update: { id: sb_battery_pct, text: "بيشحن 76%" }
+      - lambda: 'lv_obj_set_style_text_color(id(sb_battery), lv_color_hex(0x48BB78), 0);'
+      - lambda: |-
+          // sample notes (newest first)
+          auto t = id(clock_time).now();
+          uint32_t now = t.is_valid() ? (uint32_t) t.timestamp : 1764670000;
+          const char *n[] = {"اشتري عيش ولبن", "كلم الدكتور الساعة 5", "Pay the internet bill"};
+          for (int i = 0; i < 3; i++) {
+            strncpy(id(notes_text)[i].data(), n[i], 127);
+            id(notes_time)[i] = now - i * 26 * 3600;
+            id(notes_done)[i] = i == 2;
+          }
+      - script.execute: notes_show
       - lvgl.label.update: { id: sb_wifi, text: "\U000F05A9" }
       - script.execute:
           id: wx_apply
@@ -67,7 +79,9 @@ script:
       - script.execute: wifi_rescan
       - script.execute: { id: wifi_saved_add, ssid: "Home-WiFi", password: "x" }
       - script.execute: { id: wifi_saved_add, ssid: "بيت ماما", password: "x" }
-      - lambda: 'id(alarm_on)[1] = true; id(alarm_h)[1] = 6; id(alarm_m)[1] = 30;'
+      - lambda: |-
+          id(alarm_used)[0] = true; id(alarm_on)[0] = true; id(alarm_h)[0] = 6; id(alarm_m)[0] = 30; id(alarm_days)[0] = 0x1F;
+          id(alarm_used)[1] = true; id(alarm_on)[1] = false; id(alarm_h)[1] = 9; id(alarm_m)[1] = 0; id(alarm_days)[1] = 0x60; id(alarm_vol)[1] = 40;
       - script.execute: alarm_refresh
 
   # Show every page (in config order) and save a picture of each.
@@ -97,7 +111,7 @@ script:
       - snapshot.take: { id: screen, filename: "wifi_dropdown_open" }
       # Notes: type Arabic letter by letter like the keyboard does
       - lvgl.page.show: page_notes
-      - script.execute: notes_edit
+      - script.execute: { id: notes_edit, idx: -1 }
       - lambda: |-
           const char *word[] = {"ا","ش","ت","ر","ي"," ","ع","ي","ش"," ","و","ل","ب","ن"};
           for (auto *w : word) lv_textarea_add_text(id(notes_ta), w);
@@ -109,6 +123,7 @@ script:
       # Alarm editor + ringing page
       - lvgl.page.show: page_alarm
       - script.execute: { id: alarm_edit, idx: 0 }
+      - lambda: 'lv_obj_add_state(id(alarm_day_6), LV_STATE_CHECKED);' 
       - delay: 400ms
       - snapshot.take: { id: screen, filename: "alarm_editor" }
       - lvgl.widget.hide: alarm_editor

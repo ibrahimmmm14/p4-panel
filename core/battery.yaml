@@ -25,14 +25,46 @@ sensor:
       float p = (v - 3.30f) / (4.15f - 3.30f) * 100.0f;
       return p < 0 ? 0 : (p > 100 ? 100 : p);
     on_value:
+      - lambda: |-
+          // Charging? The board has no "charging" pin (IP5306 without I2C), so it is estimated
+          // from the battery voltage: on USB the charger lifts it above ~4.2 V, or it keeps
+          // rising; unplugged it drops. Samples every 30 s.
+          static float ref = NAN;        // voltage 5 minutes ago (10 samples)
+          static int n = 0;
+          static float hist[10];
+          float v = id(battery_voltage).state;
+          if (isnan(v)) return;
+          hist[n % 10] = v;
+          n++;
+          if (n >= 10) ref = hist[n % 10];
+          bool ch = id(battery_charging);
+          if (v >= 4.20f) ch = true;                                   // charger holding it up / full on USB
+          else if (!isnan(ref) && v - ref > 0.015f) ch = true;          // rising
+          else if (!isnan(ref) && ref - v > 0.010f) ch = false;         // falling
+          if (n >= 2) {
+            float last = hist[(n - 2) % 10];
+            if (v - last > 0.06f) ch = true;                            // just plugged in (jump up)
+            if (last - v > 0.06f) ch = false;                           // just unplugged (jump down)
+          }
+          id(battery_charging) = ch;
+          float pct = id(battery_level).state;
+          lv_obj_set_style_text_color(id(sb_battery), lv_color_hex(ch ? 0x48BB78 : (!isnan(pct) && pct <= 15 ? 0xF56565 : 0x9AA4B8)), 0);
       - lvgl.label.update:
           id: sb_battery
           text: !lambda |-
             if (isnan(x)) return std::string("");
-            const char *icon = id(battery_voltage).state > 4.25f ? "\U000F0084"   // charging / on USB
+            const char *icon = id(battery_charging) ? "\U000F0084"   // charging
                              : x > 90 ? "\U000F0079" : x > 60 ? "\U000F0080"
                              : x > 30 ? "\U000F007D" : x > 10 ? "\U000F007A" : "\U000F008E";
             return std::string(icon);
       - lvgl.label.update:
           id: sb_battery_pct
-          text: !lambda 'return isnan(x) ? std::string("") : str_sprintf("%.0f%%", x);'
+          text: !lambda |-
+            if (isnan(x)) return std::string("");
+            if (id(battery_charging)) return x >= 99 ? std::string("مشحونة 100%") : str_sprintf("بيشحن %.0f%%", x);
+            return str_sprintf("%.0f%%", x);
+
+globals:
+  - id: battery_charging
+    type: bool
+    initial_value: "false"

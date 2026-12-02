@@ -17,9 +17,24 @@ script:
   - id: check_updates
     then:
       - lvgl.label.update: { id: upd_status, text: "انت على آخر نسخة" }
-  - id: alarm_sound_start
+  - id: set_volume
+    parameters:
+      level: int
     then:
-      - logger.log: "SIM alarm sound"
+      - logger.log: { format: "SIM volume %d", args: ['level'] }
+  - id: alarm_sound_start
+    parameters:
+      level: int
+    then:
+      - logger.log: { format: "SIM alarm sound %d", args: ['level'] }
   - id: alarm_sound_stop
     then:
       - logger.log: "SIM alarm sound stop"
+  - id: adhan_play
+    parameters:
+      voice: int
+    then:
+      - logger.log: { format: "SIM adhan %d", args: ['voice'] }
+  - id: adhan_stop
+    then:
+      - logger.log: "SIM adhan stop"

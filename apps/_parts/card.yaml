@@ -1,10 +1,10 @@
-# A home-screen widget card (620 x 124, four fit in one column). Text is filled by the app's scripts via
+# A home-screen widget card (430 x 124, four fit in one column). Text is filled by the app's scripts via
 # the ids ${key}_title / ${key}_sub / ${key}_icon.
 #   !include { file: _parts/card.yaml, vars: { key: wx, page: page_weather, icon: "\U000F0599", color: c_sun, title: "--", sub: "" } }
 button:
   styles: st_card
   base_dir: LTR          # parent is RTL; keep our own alignments as written
-  width: 620
+  width: 430
   height: 124
   scrollable: false
   pressed:
@@ -26,8 +26,8 @@ button:
           - label: { id: "${key}_icon", align: CENTER, text: "${icon}", text_font: f_icons, text_color: "${color}" }
     - obj:
         align: RIGHT_MID
-        x: -124
-        width: 466
+        x: -120
+        width: 296
         height: 116
         styles: st_transparent
         clickable: false
@@ -41,4 +41,4 @@ button:
           flex_align_track: END
         widgets:
           - label: { id: "${key}_title", width: 100%, text: "${title}", text_font: f_card_title, text_align: RIGHT, long_mode: DOT, clickable: false }
-          - label: { id: "${key}_sub", width: 100%, text: "${sub}", text_font: f_body, text_color: c_muted, text_align: RIGHT, long_mode: DOT, clickable: false }
+          - label: { id: "${key}_sub", width: 100%, text: "${sub}", text_font: f_small, text_color: c_muted, text_align: RIGHT, long_mode: DOT, clickable: false }
