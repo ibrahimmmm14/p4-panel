@@ -1,0 +1,37 @@
+# Wi-Fi with no password in the repo: first boot opens hotspot "P4-Panel-Setup".
+# Join it from a phone, pick the home Wi-Fi, and the panel remembers it (survives OTA updates).
+wifi:
+  ap:
+    ssid: "P4-Panel-Setup"
+  reboot_timeout: 0s
+  on_connect:
+    - lvgl.label.update: { id: sb_wifi, text: "\U000F05A9" }   # mdi:wifi
+  on_disconnect:
+    - lvgl.label.update: { id: sb_wifi, text: "\U000F05AA" }   # mdi:wifi-off
+
+captive_portal:
+
+# Local web page (http://<panel-ip>) for Wi-Fi/brightness/logs. No Home Assistant required.
+web_server:
+  port: 80
+  version: 3
+
+# Optional: lets Home Assistant/ESPHome dashboard see the panel if the owner has one.
+api:
+  reboot_timeout: 0s
+
+http_request:
+  verify_ssl: true
+  timeout: 15s
+  buffer_size_rx: 8192
+
+time:
+  - platform: sntp
+    id: clock_time
+    timezone: ${timezone}
+    on_time:
+      - seconds: 0
+        then:
+          - script.execute: refresh_clock
+    on_time_sync:
+      - script.execute: refresh_clock

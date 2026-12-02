@@ -1,0 +1,56 @@
+# Fonts & colours used by the dashboard. Change colours freely.
+# Arabic needs a font that contains Arabic glyphs (Cairo) plus LVGL's
+# bidi + Arabic shaping (enabled via build flags below).
+esphome:
+  build_flags:
+    - "-DLV_USE_BIDI=1"
+    - "-DLV_USE_ARABIC_PERSIAN_CHARS=1"
+
+font:
+  - file: "gfonts://Cairo@700"
+    id: f_title
+    size: 40
+    bpp: 4
+    glyphsets: [GF_Latin_Core, GF_Arabic_Core]
+  - file: "gfonts://Cairo@400"
+    id: f_body
+    size: 26
+    bpp: 4
+    glyphsets: [GF_Latin_Core, GF_Arabic_Core]
+  - file: "gfonts://Cairo@700"
+    id: f_clock
+    size: 120
+    bpp: 4
+    glyphs: "0123456789:-°C "
+  - file: "https://raw.githubusercontent.com/Templarian/MaterialDesign-Webfont/v7.4.47/fonts/materialdesignicons-webfont.ttf"
+    id: f_icons
+    size: 64
+    bpp: 4
+    glyphs: [
+      "\U000F0150", # clock-outline
+      "\U000F0599", # weather-sunny
+      "\U000F082E", # note-text-outline
+      "\U000F0493", # cog
+      "\U000F05A9", # wifi
+      "\U000F05AA", # wifi-off
+      "\U000F004D", # arrow-left
+      "\U000F06B0", # update
+      "\U000F02DC", # home
+    ]
+  - file: "https://raw.githubusercontent.com/Templarian/MaterialDesign-Webfont/v7.4.47/fonts/materialdesignicons-webfont.ttf"
+    id: f_icons_small
+    size: 32
+    bpp: 4
+    glyphs: ["\U000F05A9", "\U000F05AA", "\U000F004D"]
+
+color:
+  - id: c_bg
+    hex: "0E1116"
+  - id: c_card
+    hex: "1B2029"
+  - id: c_accent
+    hex: "4F8CFF"
+  - id: c_text
+    hex: "F2F4F8"
+  - id: c_muted
+    hex: "8A93A6"

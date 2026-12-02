@@ -1,0 +1,63 @@
+# =============================================================================
+# Self-updating from GitHub.
+# GitHub Actions builds the firmware on every push to main and publishes
+#   https://<owner>.github.io/<repo>/firmware/manifest.json
+# The panel checks that manifest every ${update_check_interval}; when the
+# version differs from the running one it downloads and installs it, then reboots.
+# DO NOT EDIT unless you know what you are doing — a broken update path means
+# someone has to plug in a USB cable.
+# =============================================================================
+esphome:
+  project:
+    name: ${project_name}
+    version: "${firmware_version}"
+
+ota:
+  - platform: esphome        # local OTA from ESPHome CLI/dashboard (fallback)
+  - platform: http_request   # used by the GitHub auto-update below
+    on_begin:
+      - lvgl.page.show: { id: page_updating, animation: FADE_IN }
+    on_progress:
+      - lvgl.bar.update:
+          id: update_bar
+          value: !lambda "return (int) x;"
+    on_error:
+      - lvgl.label.update: { id: update_text, text: "Update failed - will retry" }
+      - delay: 5s
+      - lvgl.page.show: page_home
+
+safe_mode:
+  num_attempts: 5
+
+update:
+  - platform: http_request
+    id: github_update
+    name: "Firmware"
+    source: ${update_manifest_url}
+    update_interval: ${update_check_interval}
+    on_update_available:
+      - if:
+          condition:
+            lambda: 'return id(auto_update).state;'
+          then:
+            - update.perform:
+                id: github_update
+                force_update: false
+
+switch:
+  - platform: template
+    id: auto_update
+    name: "Auto update from GitHub"
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+
+button:
+  - platform: template
+    name: "Check for update now"
+    on_press:
+      - component.update: github_update
+
+text_sensor:
+  - platform: version
+    name: "ESPHome version"
+    hide_timestamp: true

@@ -1,0 +1,14 @@
+# V1 = "old panel" (rear case code 2627 or lower, engineering-sample P4 chip)
+substitutions:
+  p4_engineering_sample: "true"
+packages:
+  base: !include base.yaml
+display:
+  - platform: mipi_dsi
+    id: screen
+    model: JC8012P4A1
+    color_order: RGB
+    reset_pin: GPIO27
+    update_interval: never
+    auto_clear_enabled: false
+    dimensions: { width: 800, height: 1280 }

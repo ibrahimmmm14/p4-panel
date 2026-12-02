@@ -1,0 +1,246 @@
+# =============================================================================
+# DASHBOARD — the "OS" the panel shows. THIS is the file to edit.
+# Screen: 1280 x 800 landscape. Status bar (top 60px) is on every page.
+# Home page = launcher grid of app tiles; each tile opens an app page.
+# To add an app: 1) copy a tile in page_home, 2) add a page with the same id
+# it opens, 3) give the page a back button (copy from any app page).
+# =============================================================================
+lvgl:
+  displays: screen
+  touchscreens:
+    - touchscreen_id: touch
+  rotation: 90
+  buffer_size: 25%
+  bg_color: c_bg
+  default_font: f_body
+  theme:
+    label:
+      text_color: c_text
+    button:
+      bg_color: c_card
+      radius: 24
+      border_width: 0
+      shadow_width: 0
+      pressed:
+        bg_color: c_accent
+
+  # -------- status bar on every page --------
+  top_layer:
+    widgets:
+      - obj:
+          id: status_bar
+          align: TOP_MID
+          width: 100%
+          height: 60
+          bg_opa: TRANSP
+          border_width: 0
+          pad_left: 24
+          pad_right: 24
+          widgets:
+            - label:
+                id: sb_time
+                align: LEFT_MID
+                text: ""
+                text_font: f_body
+            - label:
+                id: sb_wifi
+                align: RIGHT_MID
+                text: "\U000F05AA"
+                text_font: f_icons_small
+                text_color: c_muted
+
+  pages:
+    # ======================= HOME / LAUNCHER =======================
+    - id: page_home
+      widgets:
+        - label:
+            id: home_clock
+            align: TOP_MID
+            y: 70
+            text: "--:--"
+            text_font: f_clock
+        - label:
+            id: home_date
+            align: TOP_MID
+            y: 230
+            text: ""
+            text_color: c_muted
+        - obj:
+            id: app_grid
+            align: BOTTOM_MID
+            y: -40
+            width: 1180
+            height: 420
+            bg_opa: TRANSP
+            border_width: 0
+            layout:
+              type: FLEX
+              flex_flow: ROW_WRAP
+              flex_align_main: SPACE_EVENLY
+              flex_align_cross: CENTER
+              flex_align_track: SPACE_EVENLY
+            widgets:
+              # ---- app tile: Clock ----
+              - button:
+                  width: 250
+                  height: 180
+                  on_click: { lvgl.page.show: { id: page_clock, animation: MOVE_LEFT } }
+                  widgets:
+                    - label: { align: TOP_MID, y: 10, text: "\U000F0150", text_font: f_icons, text_color: c_accent }
+                    - label: { align: BOTTOM_MID, y: -5, text: "الساعة" }
+              # ---- app tile: Weather ----
+              - button:
+                  width: 250
+                  height: 180
+                  on_click: { lvgl.page.show: { id: page_weather, animation: MOVE_LEFT } }
+                  widgets:
+                    - label: { align: TOP_MID, y: 10, text: "\U000F0599", text_font: f_icons, text_color: c_accent }
+                    - label: { align: BOTTOM_MID, y: -5, text: "الطقس" }
+              # ---- app tile: Notes ----
+              - button:
+                  width: 250
+                  height: 180
+                  on_click: { lvgl.page.show: { id: page_notes, animation: MOVE_LEFT } }
+                  widgets:
+                    - label: { align: TOP_MID, y: 10, text: "\U000F082E", text_font: f_icons, text_color: c_accent }
+                    - label: { align: BOTTOM_MID, y: -5, text: "ملاحظات" }
+              # ---- app tile: Settings ----
+              - button:
+                  width: 250
+                  height: 180
+                  on_click: { lvgl.page.show: { id: page_settings, animation: MOVE_LEFT } }
+                  widgets:
+                    - label: { align: TOP_MID, y: 10, text: "\U000F0493", text_font: f_icons, text_color: c_accent }
+                    - label: { align: BOTTOM_MID, y: -5, text: "الإعدادات" }
+
+    # ======================= APP: CLOCK =======================
+    - id: page_clock
+      widgets:
+        - button:
+            align: TOP_LEFT
+            x: 20
+            y: 70
+            width: 90
+            height: 70
+            on_click: { lvgl.page.show: { id: page_home, animation: MOVE_RIGHT } }
+            widgets:
+              - label: { align: CENTER, text: "\U000F004D", text_font: f_icons_small }
+        - label:
+            align: CENTER
+            text: "الساعة الكبيرة على الشاشة الرئيسية"
+            text_font: f_title
+
+    # ======================= APP: WEATHER =======================
+    - id: page_weather
+      widgets:
+        - button:
+            align: TOP_LEFT
+            x: 20
+            y: 70
+            width: 90
+            height: 70
+            on_click: { lvgl.page.show: { id: page_home, animation: MOVE_RIGHT } }
+            widgets:
+              - label: { align: CENTER, text: "\U000F004D", text_font: f_icons_small }
+        - label:
+            align: TOP_MID
+            y: 90
+            text: "الطقس - القاهرة"
+            text_font: f_title
+        - label:
+            id: weather_temp
+            align: CENTER
+            text: "--"
+            text_font: f_clock
+        - button:
+            align: BOTTOM_MID
+            y: -60
+            width: 260
+            height: 80
+            on_click: { script.execute: refresh_weather }
+            widgets:
+              - label: { align: CENTER, text: "تحديث" }
+
+    # ======================= APP: NOTES =======================
+    - id: page_notes
+      widgets:
+        - button:
+            align: TOP_LEFT
+            x: 20
+            y: 70
+            width: 90
+            height: 70
+            on_click: { lvgl.page.show: { id: page_home, animation: MOVE_RIGHT } }
+            widgets:
+              - label: { align: CENTER, text: "\U000F004D", text_font: f_icons_small }
+        - label:
+            align: TOP_MID
+            y: 90
+            text: "ملاحظات"
+            text_font: f_title
+        - label:
+            align: CENTER
+            width: 1000
+            long_mode: WRAP
+            text_align: CENTER
+            text: "أهلاً! الشاشة دي بتتحدث لوحدها من GitHub.\nاطلب من Claude يغيّر أي حاجة هنا."
+
+    # ======================= APP: SETTINGS =======================
+    - id: page_settings
+      widgets:
+        - button:
+            align: TOP_LEFT
+            x: 20
+            y: 70
+            width: 90
+            height: 70
+            on_click: { lvgl.page.show: { id: page_home, animation: MOVE_RIGHT } }
+            widgets:
+              - label: { align: CENTER, text: "\U000F004D", text_font: f_icons_small }
+        - label:
+            align: TOP_MID
+            y: 90
+            text: "الإعدادات"
+            text_font: f_title
+        - label:
+            align: CENTER
+            y: -80
+            text: "السطوع"
+        - slider:
+            align: CENTER
+            width: 800
+            min_value: 5
+            max_value: 100
+            value: 80
+            on_release:
+              - light.turn_on:
+                  id: backlight
+                  brightness: !lambda "return x / 100.0f;"
+        - button:
+            align: BOTTOM_MID
+            y: -60
+            width: 360
+            height: 80
+            on_click: { component.update: github_update }
+            widgets:
+              - label: { align: CENTER, text: "دوّر على تحديث" }
+
+    # ======================= SYSTEM: UPDATING (do not remove) =======================
+    - id: page_updating
+      skip: true
+      widgets:
+        - label:
+            id: update_text
+            align: CENTER
+            y: -60
+            text: "جاري التحديث من GitHub..."
+            text_font: f_title
+        - bar:
+            id: update_bar
+            align: CENTER
+            y: 40
+            width: 700
+            height: 30
+            min_value: 0
+            max_value: 100
+            value: 0

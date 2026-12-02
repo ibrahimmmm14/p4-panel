@@ -1,0 +1,113 @@
+name: Build & publish firmware
+# Every push to main: build panel.yaml with ESPHome, publish the firmware +
+# manifest.json on GitHub Pages. The panel polls the manifest and self-updates.
+on:
+  push:
+    branches: [main]
+  pull_request:          # PRs are only compiled (validation), never published
+  workflow_dispatch:
+
+env:
+  ESPHOME_VERSION: "2026.11.1"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: firmware-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+
+      - name: Cache ESP-IDF / ESPHome toolchains
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/esphome
+          key: esphome-${{ env.ESPHOME_VERSION }}
+
+      - name: Install ESPHome
+        run: pip install "esphome==${ESPHOME_VERSION}"
+
+      - name: Set version and update URL
+        id: meta
+        run: |
+          VERSION="1.0.${{ github.run_number }}"
+          OWNER="${{ github.repository_owner }}"
+          REPO="${{ github.event.repository.name }}"
+          BASE="https://${OWNER,,}.github.io/${REPO}/firmware"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "base=$BASE" >> "$GITHUB_OUTPUT"
+          echo "Panel will check: $BASE/manifest.json"
+
+      - name: Validate config
+        run: esphome config panel.yaml > /dev/null
+
+      - name: Compile
+        run: |
+          esphome \
+            -s firmware_version "${{ steps.meta.outputs.version }}" \
+            -s update_manifest_url "${{ steps.meta.outputs.base }}/manifest.json" \
+            compile panel.yaml
+
+      - name: Collect binaries + write manifest
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+          BASE: ${{ steps.meta.outputs.base }}
+          SUMMARY: ${{ github.event.head_commit.message }}
+          RELEASE_URL: ${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}
+        run: |
+          set -e
+          mkdir -p site/firmware
+          OTA=$(find .esphome/build -name '*.ota.bin' | head -1)
+          FACTORY=$(find .esphome/build -name '*.factory.bin' | head -1)
+          [ -n "$OTA" ] && [ -n "$FACTORY" ] || { echo "binaries not found"; find .esphome/build -name '*.bin'; exit 1; }
+          cp "$OTA" site/firmware/p4-panel.ota.bin
+          cp "$FACTORY" site/firmware/p4-panel.factory.bin
+          python3 - <<'PY2'
+          import hashlib, json, os
+          ota = "site/firmware/p4-panel.ota.bin"
+          b = os.environ["BASE"]
+          manifest = {
+            "name": "P4 Panel",
+            "version": os.environ["VERSION"],
+            "home_assistant_domain": "esphome",
+            "new_install_prompt_erase": False,
+            "builds": [{
+              "chipFamily": "ESP32-P4",
+              "ota": {
+                "path": f"{b}/p4-panel.ota.bin",
+                "md5": hashlib.md5(open(ota, "rb").read()).hexdigest(),
+                "summary": os.environ.get("SUMMARY", "")[:200],
+                "release_url": os.environ["RELEASE_URL"],
+              },
+              "parts": [{"path": f"{b}/p4-panel.factory.bin", "offset": 0}],
+            }],
+          }
+          json.dump(manifest, open("site/firmware/manifest.json", "w"), indent=2)
+          PY2
+          python3 -m json.tool site/firmware/manifest.json
+          echo "<meta http-equiv=refresh content='0;url=firmware/manifest.json'>" > site/index.html
+
+      - uses: actions/upload-pages-artifact@v3
+        if: github.event_name != 'pull_request'
+        with: { path: site }
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

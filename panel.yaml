@@ -1,0 +1,30 @@
+# =============================================================================
+# P4 Panel — entry point. GitHub Actions builds THIS file.
+# =============================================================================
+substitutions:
+  name: "p4-panel"
+  friendly_name: "P4 Panel"
+  timezone: "Africa/Cairo"
+  # Filled in by GitHub Actions on every build (1.0.<run number>). Leave as "dev".
+  firmware_version: "dev"
+  project_name: "p4panel.dashboard"
+  # Where the panel looks for new firmware. Set by GitHub Actions to
+  # https://<owner>.github.io/<repo>/firmware/manifest.json
+  update_manifest_url: "https://example.github.io/p4-panel/firmware/manifest.json"
+  update_check_interval: "5min"
+
+esphome:
+  name: ${name}
+  friendly_name: ${friendly_name}
+  min_version: 2026.11.0
+
+packages:
+  # This panel: SKU 10153002-V3 (2645) = new panel + P4 v3 silicon.
+  # For other units: jc8012p4a1-v1.yaml (old panel) / -v2.yaml (new panel, older chip).
+  hardware: !include hardware/jc8012p4a1-v3.yaml
+  network:  !include core/network.yaml
+  updates:  !include core/updates.yaml
+  theme:    !include core/theme.yaml
+  # ---- Everything below is the dashboard. Edit freely. ----
+  dashboard: !include dashboard/pages.yaml
+  data:      !include dashboard/data.yaml

@@ -1,0 +1,61 @@
+# =============================================================================
+# DATA — things the dashboard fetches from the internet by itself.
+# Pattern: an `interval` (or script) does http_request.get, parses JSON,
+# and updates an LVGL label. No Home Assistant needed.
+# =============================================================================
+substitutions:
+  weather_lat: "30.04"   # Cairo
+  weather_lon: "31.24"
+
+globals:
+  - id: temp_c
+    type: float
+    initial_value: "NAN"
+
+script:
+  - id: refresh_clock
+    then:
+      - lvgl.label.update:
+          id: home_clock
+          text: !lambda |-
+            auto t = id(clock_time).now();
+            if (!t.is_valid()) return std::string("--:--");
+            return t.strftime("%H:%M");
+      - lvgl.label.update:
+          id: home_date
+          text: !lambda |-
+            auto t = id(clock_time).now();
+            if (!t.is_valid()) return std::string("");
+            return t.strftime("%A %d %B %Y");
+      - lvgl.label.update:
+          id: sb_time
+          text: !lambda |-
+            auto t = id(clock_time).now();
+            return t.is_valid() ? t.strftime("%H:%M") : std::string("");
+
+  - id: refresh_weather
+    then:
+      - http_request.get:
+          url: "https://api.open-meteo.com/v1/forecast?latitude=${weather_lat}&longitude=${weather_lon}&current=temperature_2m"
+          capture_response: true
+          max_response_buffer_size: 2048
+          on_response:
+            then:
+              - lambda: |-
+                  if (response->status_code != 200) return;
+                  json::parse_json(body, [](JsonObject root) -> bool {
+                    id(temp_c) = root["current"]["temperature_2m"].as<float>();
+                    return true;
+                  });
+              - lvgl.label.update:
+                  id: weather_temp
+                  text: !lambda 'return isnan(id(temp_c)) ? std::string("--") : str_sprintf("%.0f°C", id(temp_c));'
+
+interval:
+  - interval: 15min
+    startup_delay: 20s
+    then:
+      - if:
+          condition: wifi.connected
+          then:
+            - script.execute: refresh_weather
