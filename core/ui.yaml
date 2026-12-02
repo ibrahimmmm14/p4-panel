@@ -20,6 +20,9 @@
 # =============================================================================
 substitutions:
   repo_root: "."            # the simulator overrides this (it lives in sim/)
+  # Live data (cities, colour themes, adhan voices) read by the panel every few minutes,
+  # so editing data/panel.json changes them WITHOUT a new firmware. GitHub API = no CDN delay.
+  data_url: "https://api.github.com/repos/ibrahimmmm14/p4-panel/contents/data/panel.json?ref=main"
 
 image:
   - file: ${repo_root}/wallpapers/wallpaper1.jpg   # replace this file to change the wallpaper (1280x800)
@@ -37,6 +40,13 @@ esphome:
             // Bidi: LVGL treats ':' '%' '/' '-' '.' as direction-neutral, which flips "2:52" to "52:2"
             // inside Arabic text. Keep them attached to the numbers instead.
             lv_bidi_set_custom_neutrals_static(" \t\n\r,;'\"`!?\\=()[]{}<>@#&$|");
+    - priority: -5
+      then:
+        - if:
+            condition:
+              lambda: "return id(data_cache)[0] == '{';"
+            then:
+              - script.execute: { id: data_apply, body: !lambda 'return std::string(id(data_cache).data());', save: false }
     - priority: -10
       then:
         - script.execute: apply_theme
@@ -50,10 +60,16 @@ globals:
     type: int
     restore_value: true
     initial_value: "0"
+  - id: data_changed
+    type: bool
+    initial_value: "false"
   - id: wallpaper_on
     type: bool
     restore_value: true
     initial_value: "true"
+  - id: data_cache          # last good data/panel.json, so the lists survive a reboot without internet
+    type: "std::array<char, 8192>"
+    restore_value: true
   - id: sound_volume        # speaker volume 0-100 (Settings > Sound)
     type: int
     restore_value: true
@@ -92,8 +108,7 @@ script:
     then:
       - lambda: |-
           int i = id(theme_idx);
-          if (i < 0 || (size_t) i >= P4_THEME_COUNT) i = 0;
-          const P4Theme &t = P4_THEMES[i];
+          const P4Theme &t = p4_theme(i);
           lv_style_set_bg_color(id(st_page), lv_color_hex(t.bg_top));
           lv_style_set_bg_grad_color(id(st_page), lv_color_hex(t.bg_bottom));
           lv_style_set_bg_color(id(st_accent), lv_color_hex(t.accent));
@@ -127,7 +142,98 @@ script:
           esphome::time::set_global_tz(tz);
       - script.execute: ev_minute
 
+  # ---- live data: data/panel.json (see substitution data_url) ----
+  - id: data_fetch
+    mode: single
+    then:
+      - if:
+          condition:
+            lambda: 'return network::is_connected();'
+          then:
+            - http_request.get:
+                url: "${data_url}"
+                request_headers:
+                  Accept: "application/vnd.github.raw+json"
+                capture_response: true
+                max_response_buffer_size: 12288
+                on_response:
+                  then:
+                    - if:
+                        condition:
+                          lambda: "return response->status_code == 200 && !body.empty() && body[0] == '{';"
+                        then:
+                          - script.execute: { id: data_apply, body: !lambda 'return body;', save: true }
+                        else:
+                          - lambda: 'ESP_LOGW("data", "panel.json: HTTP %d", response->status_code);'
+
+  # Replace the built-in lists with the ones in the JSON (only the keys present).
+  - id: data_apply
+    parameters:
+      body: std::string
+      save: bool
+    then:
+      - lambda: |-
+          static size_t last_hash = 0;
+          size_t h = std::hash<std::string>{}(body);
+          if (h == last_hash) { id(data_changed) = false; return; }
+          bool ok = json::parse_json(body, [](JsonObject root) -> bool {
+            auto hex = [](const char *s, uint32_t d) -> uint32_t { return s ? (uint32_t) strtoul(s[0] == '#' ? s + 1 : s, nullptr, 16) : d; };
+            JsonArray rg = root["regions"];
+            if (!rg.isNull() && rg.size() > 0) {
+              std::vector<P4Region> v;
+              for (JsonObject o : rg) {
+                const char *n = o["name"] | (const char *) nullptr;
+                if (!n) continue;
+                v.push_back({p4_keep(n), o["lat"] | 0.0f, o["lon"] | 0.0f, o["method"] | 4,
+                             o["utc_offset_min"] | 180, o["egypt_dst"] | false});
+              }
+              if (!v.empty()) p4_regions() = v;
+            }
+            JsonArray th = root["themes"];
+            if (!th.isNull() && th.size() > 0) {
+              std::vector<P4Theme> v;
+              for (JsonObject o : th) {
+                const char *n = o["name"] | (const char *) nullptr;
+                if (!n || v.size() >= P4_THEME_SLOTS) continue;
+                v.push_back({p4_keep(n), hex(o["top"] | (const char *) nullptr, 0x0B0F17),
+                             hex(o["bottom"] | (const char *) nullptr, 0x1A2540), hex(o["accent"] | (const char *) nullptr, 0x4F8CFF)});
+              }
+              if (!v.empty()) p4_themes() = v;
+            }
+            JsonArray ad = root["adhans"];
+            if (!ad.isNull() && ad.size() > 0) {
+              std::vector<P4Adhan> v;
+              for (JsonObject o : ad) {
+                const char *n = o["name"] | (const char *) nullptr;
+                const char *u = o["url"] | (const char *) nullptr;
+                if (!n || !u || v.size() >= P4_ADHAN_SLOTS) continue;
+                v.push_back({p4_keep(n), p4_keep(u)});
+              }
+              if (!v.empty()) p4_adhans() = v;
+            }
+            return true;
+          });
+          id(data_changed) = ok;
+          if (!ok) { ESP_LOGW("data", "panel.json could not be read"); return; }
+          last_hash = h;
+          ESP_LOGI("data", "panel.json applied (%u bytes)", (unsigned) body.size());
+          if (save && body.size() < id(data_cache).size()) {
+            auto &c = id(data_cache);
+            if (strcmp(c.data(), body.c_str()) != 0) { c.fill(0); memcpy(c.data(), body.data(), body.size()); }
+          }
+      - if:
+          condition:
+            lambda: 'return id(data_changed);'
+          then:
+            - script.execute: ev_data
+
   # ---- events (apps extend these) ----
+  # Live data changed (cities / themes / adhan voices): redraw what shows them.
+  - id: ev_data
+    then:
+      - script.execute: apply_theme
+      - script.execute: apply_region
+
   - id: ev_minute
     then:
       - lambda: |-
@@ -137,6 +243,12 @@ script:
   - id: ev_region
     then:
       - logger.log: "Region changed"
+
+interval:
+  - interval: 3min            # GitHub API allows 60 calls/hour without a token; this uses 20
+    startup_delay: 30s
+    then:
+      - script.execute: data_fetch
 
 time:
   - id: !extend clock_time

@@ -12,12 +12,7 @@ esphome:
   on_boot:
     - priority: -20
       then:
-        - lambda: |-
-            // Region list for the roller, from core/regions.h
-            std::string opts;
-            for (size_t i = 0; i < P4_REGION_COUNT; i++) { if (i) opts += "\n"; opts += P4_REGIONS[i].name; }
-            lv_roller_set_options(id(region_roller)->obj, opts.c_str(), LV_ROLLER_MODE_NORMAL);
-        - script.execute: settings_refresh
+        - script.execute: settings_lists
 
 lvgl:
   pages:
@@ -355,7 +350,7 @@ lvgl:
                                 - script.execute: apply_theme
                                 - script.execute: settings_refresh
                               widgets:
-                                - label: { align: CENTER, text: "ليلي", clickable: false }
+                                - label: { id: theme_btn_0_lbl, align: CENTER, text: "ليلي", clickable: false }
                           - button:
                               id: theme_btn_1
                               width: 130
@@ -374,7 +369,7 @@ lvgl:
                                 - script.execute: apply_theme
                                 - script.execute: settings_refresh
                               widgets:
-                                - label: { align: CENTER, text: "أسود", clickable: false }
+                                - label: { id: theme_btn_1_lbl, align: CENTER, text: "أسود", clickable: false }
                           - button:
                               id: theme_btn_2
                               width: 130
@@ -393,7 +388,7 @@ lvgl:
                                 - script.execute: apply_theme
                                 - script.execute: settings_refresh
                               widgets:
-                                - label: { align: CENTER, text: "أحمر", clickable: false }
+                                - label: { id: theme_btn_2_lbl, align: CENTER, text: "أحمر", clickable: false }
                           - button:
                               id: theme_btn_3
                               width: 130
@@ -412,7 +407,7 @@ lvgl:
                                 - script.execute: apply_theme
                                 - script.execute: settings_refresh
                               widgets:
-                                - label: { align: CENTER, text: "زمردي", clickable: false }
+                                - label: { id: theme_btn_3_lbl, align: CENTER, text: "زمردي", clickable: false }
                           - button:
                               id: theme_btn_4
                               width: 130
@@ -431,7 +426,7 @@ lvgl:
                                 - script.execute: apply_theme
                                 - script.execute: settings_refresh
                               widgets:
-                                - label: { align: CENTER, text: "بنفسجي", clickable: false }
+                                - label: { id: theme_btn_4_lbl, align: CENTER, text: "بنفسجي", clickable: false }
                           - button:
                               id: theme_btn_5
                               width: 130
@@ -450,7 +445,7 @@ lvgl:
                                 - script.execute: apply_theme
                                 - script.execute: settings_refresh
                               widgets:
-                                - label: { align: CENTER, text: "رملي", clickable: false }
+                                - label: { id: theme_btn_5_lbl, align: CENTER, text: "رملي", clickable: false }
               # wallpaper
               - obj:
                   styles: st_row
@@ -536,7 +531,7 @@ lvgl:
             text_align: CENTER
             long_mode: WRAP
             text_color: c_muted
-            text: "الشاشة بتحدّث نفسها لوحدها من GitHub كل 5 دقايق لما يكون فيه نسخة جديدة."
+            text: "الشاشة بتحدّث نفسها لوحدها من GitHub كل دقيقة لما يكون فيه نسخة جديدة."
         - label: { id: upd_status, align: TOP_MID, y: 430, text: "", text_color: c_muted }
         - button:
             align: TOP_MID
@@ -551,6 +546,28 @@ lvgl:
               - label: { align: CENTER, text: "دوّر على تحديث", text_font: f_title }
 
 script:
+  # Lists that can change at run time (data/panel.json): cities, colour themes
+  - id: settings_lists
+    then:
+      - lambda: |-
+          std::string opts;
+          auto &rg = p4_regions();
+          for (size_t i = 0; i < rg.size(); i++) { if (i) opts += "\n"; opts += rg[i].name; }
+          lv_roller_set_options(id(region_roller)->obj, opts.c_str(), LV_ROLLER_MODE_NORMAL);
+          lv_obj_t *tb[] = {id(theme_btn_0), id(theme_btn_1), id(theme_btn_2), id(theme_btn_3), id(theme_btn_4), id(theme_btn_5)};
+          lv_obj_t *tl[] = {id(theme_btn_0_lbl), id(theme_btn_1_lbl), id(theme_btn_2_lbl), id(theme_btn_3_lbl), id(theme_btn_4_lbl), id(theme_btn_5_lbl)};
+          auto &th = p4_themes();
+          for (size_t i = 0; i < P4_THEME_SLOTS; i++) {
+            if (i >= th.size()) { lv_obj_add_flag(tb[i], LV_OBJ_FLAG_HIDDEN); continue; }
+            lv_obj_clear_flag(tb[i], LV_OBJ_FLAG_HIDDEN);
+            lv_label_set_text(tl[i], th[i].name);
+            // button colour = the theme's page colour, a bit lighter so dark themes stay visible
+            lv_color_t c = lv_color_mix(lv_color_hex(th[i].accent), lv_color_hex(th[i].bg_bottom), 90);
+            lv_obj_set_style_bg_color(tb[i], c, 0);
+            lv_obj_set_style_bg_color(tb[i], c, LV_STATE_CHECKED);
+          }
+      - script.execute: settings_refresh
+
   # Refresh the values shown in the settings screens
   - id: settings_refresh
     then:
@@ -564,13 +581,17 @@ script:
           bool h24 = id(clock_24h).state;
           if (h24) lv_obj_add_state(id(time_24h_sw), LV_STATE_CHECKED); else lv_obj_clear_state(id(time_24h_sw), LV_STATE_CHECKED);
           lv_label_set_text(id(set_time_val), h24 ? "24 ساعة" : "12 ساعة");
-          lv_label_set_text(id(set_display_val), P4_THEMES[id(theme_idx) < (int) P4_THEME_COUNT ? id(theme_idx) : 0].name);
+          lv_label_set_text(id(set_display_val), p4_theme(id(theme_idx)).name);
           lv_obj_t *tb[] = {id(theme_btn_0), id(theme_btn_1), id(theme_btn_2), id(theme_btn_3), id(theme_btn_4), id(theme_btn_5)};
           for (int i = 0; i < 6; i++) { if (i == id(theme_idx)) lv_obj_add_state(tb[i], LV_STATE_CHECKED); else lv_obj_clear_state(tb[i], LV_STATE_CHECKED); }
           if (id(wallpaper_on)) lv_obj_add_state(id(wallpaper_sw), LV_STATE_CHECKED); else lv_obj_clear_state(id(wallpaper_sw), LV_STATE_CHECKED);
           lv_label_set_text(id(set_sound_val), str_sprintf("%d%%", id(sound_volume)).c_str());
           lv_slider_set_value(id(sound_slider), id(sound_volume), LV_ANIM_OFF);
           lv_label_set_text(id(sound_val), str_sprintf("%d%%", id(sound_volume)).c_str());
+
+  - id: !extend ev_data
+    then:
+      - script.execute: settings_lists
 
   - id: !extend ev_minute
     then:

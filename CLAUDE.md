@@ -2,7 +2,7 @@
 
 This repo IS the software of a physical 10.1" touch panel (Guition JC8012P4A1, ESP32-P4,
 1280x800 landscape, Arabic UI). Every push to `main` is built by GitHub Actions and the panel
-installs it over Wi-Fi by itself within ~5 minutes of the build finishing (it reboots once).
+installs it over Wi-Fi by itself within ~1 minute of the build finishing (it reboots once).
 Nobody can plug in a USB cable, so a broken build is harmless but a firmware that
 boots and then can't reach Wi-Fi is NOT. Be careful.
 
@@ -41,7 +41,12 @@ Shared pieces apps use:
   (rtttl `beeper` for the alarm tone + media_player `adhan_player` for MP3 URLs through a resampler).
   Scripts: `set_volume(level)` (global, `id(sound_volume)`), `alarm_sound_start(level)` / `alarm_sound_stop`,
   `adhan_play(voice)` / `adhan_stop`. Switch `speaker_amp` must be on while playing (the scripts do it).
-  Adhan voices (name + MP3 URL) = `P4_ADHANS` in core/regions.h.
+  Adhan voices (name + MP3 URL) = `p4_adhans()` (data/panel.json, defaults in core/regions.h).
+- **Live data, no firmware needed**: `data/panel.json` (cities, colour themes, adhan voices). The panel reads it
+  every 3 minutes (script `data_fetch`, core/ui.yaml) and keeps the last copy for offline boots. To change
+  those lists, edit ONLY that file. The tables in core/regions.h are the fallback defaults; always read the
+  lists through `p4_regions()` / `p4_region(i)`, `p4_themes()` / `p4_theme(i)`, `p4_adhans()` / `p4_adhan(i)`.
+  Apps that show them extend `ev_data`.
 - Battery: `id(battery_charging)` is estimated from the voltage (no charge pin on this board), see core/battery.yaml.
 - Lists of rows (alarms, notes) are fixed hidden rows `xxx_row_0..N-1` shown by a refresh script.
 
@@ -67,7 +72,7 @@ If you add a device-only script (hardware action), add a fake with the same name
 ## What you may change freely
 - `apps/` — every app, widget, page, colour, layout (ESPHome LVGL: https://esphome.io/components/lvgl/).
 - `core/theme.yaml` — colours, fonts, icons (new icon = add its code point to `&mdi_glyphs`).
-- `core/regions.h` — the list of cities in Settings > Region.
+- `core/regions.h` — default cities/themes/adhans + helpers. `data/panel.json` — the live lists (no rebuild).
 - `core/ui.yaml` — home layout, status bar, styles (keep `page_home` first and `page_updating`).
 - `panel.yaml` substitutions: `friendly_name`, `update_check_interval`.
 
