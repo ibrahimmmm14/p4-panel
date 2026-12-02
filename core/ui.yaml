@@ -41,6 +41,7 @@ esphome:
       then:
         - script.execute: apply_theme
         - script.execute: apply_region
+        - script.execute: { id: set_volume, level: !lambda 'return id(sound_volume);' }
 
 globals:
   - id: hijri_text          # filled by the prayer app, shown by the clock app
@@ -53,6 +54,10 @@ globals:
     type: bool
     restore_value: true
     initial_value: "true"
+  - id: sound_volume        # speaker volume 0-100 (Settings > Sound)
+    type: int
+    restore_value: true
+    initial_value: "70"
 
 number:
   - platform: template

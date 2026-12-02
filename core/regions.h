@@ -65,6 +65,31 @@ static const char *const P4_DAYS[] = {"الأحد", "الإثنين", "الثل�
 static const char *const P4_MONTHS[] = {"يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو",
                                         "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"};
 
+// ---- adhan voices (Prayer app). Streamed from the internet at prayer time (MP3 URL). ----
+struct P4Adhan {
+  const char *name;
+  const char *url;
+};
+static const P4Adhan P4_ADHANS[] = {
+    {"العفاسي", "https://raw.githubusercontent.com/Kiwifu/adhan-mp3/main/Mishary_Rashid_Alafasy_1_-_Kuwait_%28%D9%85%D8%B4%D8%A7%D8%B1%D9%8A_%D8%B1%D8%A7%D8%B4%D8%AF_%D8%A7%D9%84%D8%B9%D9%81%D8%A7%D8%B3%D9%8A_-_%D8%A7%D9%84%D9%83%D9%88%D9%8A%D8%AA%29.mp3"},
+    {"عبد الباسط", "https://raw.githubusercontent.com/Kiwifu/adhan-mp3/main/Abdulbasit_Abdusamad_1_-_Egypt_%28%D8%B9%D8%A8%D8%AF_%D8%A7%D9%84%D8%A8%D8%A7%D8%B3%D8%B7_%D8%B9%D8%A8%D8%AF_%D8%A7%D9%84%D8%B5%D9%85%D8%AF_-_%D9%85%D8%B5%D8%B1%29.mp3"},
+};
+static const size_t P4_ADHAN_COUNT = sizeof(P4_ADHANS) / sizeof(P4_ADHANS[0]);
+static inline const P4Adhan &p4_adhan(int i) { return P4_ADHANS[(i < 0 || (size_t) i >= P4_ADHAN_COUNT) ? 0 : i]; }
+
+// ---- week days for alarms: bit d = P4_DAYS[d] (0 = Sunday, same as ESPHome day_of_week - 1) ----
+static const char *const P4_DAYS_SHORT[] = {"أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت"};
+static inline std::string p4_days_text(int mask) {
+  mask &= 0x7F;
+  if (mask == 0x7F || mask == 0) return "كل يوم";
+  if (mask == 0x1F) return "الأحد للخميس";        // Saudi work week
+  if (mask == 0x60) return "الجمعة والسبت";
+  std::string o;
+  for (int d = 0; d < 7; d++)
+    if (mask & (1 << d)) { if (!o.empty()) o += " "; o += P4_DAYS_SHORT[d]; }
+  return o;
+}
+
 // ---- colour themes (Settings > Screen) ----
 #include <cstdint>
 struct P4Theme {

@@ -1,11 +1,22 @@
 # =============================================================================
-# APP: Notes — written on the panel with the on-screen keyboard (Arabic / English)
-# and saved on the panel. The first line shows on the home-screen widget.
+# APP: Notes — a to-do list written on the panel (Arabic / English keyboard).
+# "+ إضافة ملاحظة" adds one at the top with the date and time; the circle marks it
+# done; tap the text to edit; × deletes. Up to 12 notes, saved on the panel.
+# The first open note shows on the home-screen widget.
 # =============================================================================
 globals:
-  - id: notes_saved                # the notes text, saved on the panel (max ~700 bytes)
-    type: "std::array<char, 720>"
+  - id: notes_text                 # note text (plain Arabic/English, up to ~60 letters)
+    type: "std::array<std::array<char, 128>, 12>"
     restore_value: true
+  - id: notes_time                 # when it was added (unix time, 0 = empty slot)
+    type: "std::array<uint32_t, 12>"
+    restore_value: true
+  - id: notes_done
+    type: "std::array<bool, 12>"
+    restore_value: true
+  - id: notes_editing              # slot being edited, -1 = new note
+    type: int
+    initial_value: "-1"
   - id: notes_reshaping            # guard while the typed text is being re-joined
     type: bool
     initial_value: "false"
@@ -26,7 +37,7 @@ lvgl:
         - obj:
             id: !extend home_widgets
             widgets:
-              - !include { file: _parts/card.yaml, vars: { key: note, page: page_notes, icon: "\U000F11D7", color: c_purple, title: "ملاحظات", sub: "اضغط عشان تكتب ملاحظة" } }
+              - !include { file: _parts/card.yaml, vars: { key: note, page: page_notes, icon: "\U000F11D7", color: c_purple, title: "ملاحظات", sub: "اضغط عشان تضيف ملاحظة" } }
         - obj:
             id: !extend dock
             widgets:
@@ -37,158 +48,858 @@ lvgl:
       scrollable: false
       widgets:
         - !include { file: _parts/app_header.yaml, vars: { title: "ملاحظات", back: page_home } }
-        # ---- reading ----
-        - obj:
-            id: notes_view_box
-            align: TOP_MID
-            y: 160
-            width: 1160
-            height: 500
-            radius: 28
-            bg_color: c_glass
-            bg_opa: 7%
-            pad_all: 32
-            widgets:
-              - label:
-                  id: notes_view
-                  width: 100%
-                  long_mode: WRAP
-                  text_align: RIGHT
-                  text_font: f_title
-                  text: ""
         - button:
-            id: notes_edit_btn
-            align: BOTTOM_MID
-            y: -30
-            width: 300
-            height: 84
-            styles: st_accent
-            on_click:
-              - script.execute: notes_edit
-            widgets:
-              - label: { align: CENTER, text: "تعديل", text_font: f_title }
-        # ---- writing ----
-        - textarea:
-            id: notes_ta
-            hidden: true
-            align: TOP_RIGHT
-            x: -40
-            y: 150
-            width: 900
-            height: 196
-            max_length: 340          # ~700 bytes of Arabic
-            text_font: f_body
-            text_color: c_text
-            bg_color: c_card
-            border_width: 0
-            radius: 18
-            text_align: RIGHT
-            placeholder_text: "..."
-            on_change:
-              - lambda: |-
-                  // Re-join Arabic letters as they are typed
-                  if (id(notes_reshaping)) return;
-                  id(notes_reshaping) = true;
-                  lv_obj_t *ta = id(notes_ta);
-                  std::string plain = p4_deshape(lv_textarea_get_text(ta));
-                  lv_textarea_set_text(ta, plain.c_str());
-                  id(notes_reshaping) = false;
-        - obj:
-            id: notes_edit_btns
-            hidden: true
+            id: notes_add_btn
             align: TOP_LEFT
             x: 40
-            y: 150
-            width: 260
-            height: 196
+            y: 66
+            width: 300
+            height: 72
+            styles: st_accent
+            on_click:
+              - script.execute: { id: notes_edit, idx: -1 }
+            widgets:
+              - label: { align: CENTER, text: "+ إضافة ملاحظة", text_font: f_body }
+        - label: { id: notes_empty, align: CENTER, text: "مفيش ملاحظات. اضغط + إضافة ملاحظة", text_color: c_muted }
+        - obj:
+            id: notes_list
+            align: TOP_MID
+            y: 160
+            width: 1200
+            height: 630
             styles: st_transparent
-            scrollable: false
+            scrollbar_mode: "OFF"
+            scroll_dir: VER
             layout:
               type: FLEX
               flex_flow: COLUMN
-              pad_row: 10
+              pad_row: 12
             widgets:
-              - button:
-                  width: 100%
-                  height: 92
-                  styles: st_accent
-                  on_click:
-                    - script.execute: notes_save
-                  widgets:
-                    - label: { align: CENTER, text: "حفظ", text_font: f_title }
               - obj:
+                  id: notes_row_0
+                  hidden: true
+                  styles: st_row
                   width: 100%
-                  height: 92
-                  styles: st_transparent
+                  height: 104
                   scrollable: false
                   widgets:
                     - button:
-                        align: LEFT_MID
-                        width: 125
-                        height: 92
+                        id: notes_chk_0
+                        align: RIGHT_MID
+                        x: -20
+                        width: 64
+                        height: 64
+                        radius: 32
+                        bg_color: c_purple
+                        bg_opa: 12%
+                        border_color: c_purple
+                        border_width: 3
+                        shadow_width: 0
+                        checked:
+                          bg_color: c_purple
+                          bg_opa: COVER
                         on_click:
+                          - lambda: 'id(notes_done)[0] = !id(notes_done)[0];'
                           - script.execute: notes_show
                         widgets:
-                          - label: { align: CENTER, text: "إلغاء" }
+                          - label: { id: notes_chk_lbl_0, align: CENTER, text: "\uF00C", text_font: f_body, clickable: false }
                     - button:
                         align: RIGHT_MID
-                        width: 125
-                        height: 92
+                        x: -100
+                        width: 890
+                        height: 96
+                        bg_opa: TRANSP
+                        shadow_width: 0
                         on_click:
-                          - lambda: 'p4_keyboard_toggle_lang(id(notes_kb)->obj);'
+                          - script.execute: { id: notes_edit, idx: 0 }
                         widgets:
-                          - label: { align: CENTER, text: "ع/EN", base_dir: LTR }
-        - keyboard:
-            id: notes_kb
-            textarea: notes_ta
-            mode: TEXT_LOWER
+                          - label: { id: notes_txt_0, align: TOP_RIGHT, y: -4, width: 870, text: "", text_font: f_card_title, text_align: RIGHT, long_mode: DOT, clickable: false }
+                          - label: { id: notes_when_0, align: BOTTOM_RIGHT, y: 4, text: "", text_font: f_small, text_color: c_muted, clickable: false }
+                    - button:
+                        align: LEFT_MID
+                        x: 16
+                        width: 64
+                        height: 64
+                        radius: 32
+                        bg_color: c_red
+                        bg_opa: 20%
+                        shadow_width: 0
+                        on_click:
+                          - script.execute: { id: notes_delete, idx: 0 }
+                        widgets:
+                          - label: { align: CENTER, text: "\uF00D", text_font: f_body, text_color: c_red, clickable: false }
+              - obj:
+                  id: notes_row_1
+                  hidden: true
+                  styles: st_row
+                  width: 100%
+                  height: 104
+                  scrollable: false
+                  widgets:
+                    - button:
+                        id: notes_chk_1
+                        align: RIGHT_MID
+                        x: -20
+                        width: 64
+                        height: 64
+                        radius: 32
+                        bg_color: c_purple
+                        bg_opa: 12%
+                        border_color: c_purple
+                        border_width: 3
+                        shadow_width: 0
+                        checked:
+                          bg_color: c_purple
+                          bg_opa: COVER
+                        on_click:
+                          - lambda: 'id(notes_done)[1] = !id(notes_done)[1];'
+                          - script.execute: notes_show
+                        widgets:
+                          - label: { id: notes_chk_lbl_1, align: CENTER, text: "\uF00C", text_font: f_body, clickable: false }
+                    - button:
+                        align: RIGHT_MID
+                        x: -100
+                        width: 890
+                        height: 96
+                        bg_opa: TRANSP
+                        shadow_width: 0
+                        on_click:
+                          - script.execute: { id: notes_edit, idx: 1 }
+                        widgets:
+                          - label: { id: notes_txt_1, align: TOP_RIGHT, y: -4, width: 870, text: "", text_font: f_card_title, text_align: RIGHT, long_mode: DOT, clickable: false }
+                          - label: { id: notes_when_1, align: BOTTOM_RIGHT, y: 4, text: "", text_font: f_small, text_color: c_muted, clickable: false }
+                    - button:
+                        align: LEFT_MID
+                        x: 16
+                        width: 64
+                        height: 64
+                        radius: 32
+                        bg_color: c_red
+                        bg_opa: 20%
+                        shadow_width: 0
+                        on_click:
+                          - script.execute: { id: notes_delete, idx: 1 }
+                        widgets:
+                          - label: { align: CENTER, text: "\uF00D", text_font: f_body, text_color: c_red, clickable: false }
+              - obj:
+                  id: notes_row_2
+                  hidden: true
+                  styles: st_row
+                  width: 100%
+                  height: 104
+                  scrollable: false
+                  widgets:
+                    - button:
+                        id: notes_chk_2
+                        align: RIGHT_MID
+                        x: -20
+                        width: 64
+                        height: 64
+                        radius: 32
+                        bg_color: c_purple
+                        bg_opa: 12%
+                        border_color: c_purple
+                        border_width: 3
+                        shadow_width: 0
+                        checked:
+                          bg_color: c_purple
+                          bg_opa: COVER
+                        on_click:
+                          - lambda: 'id(notes_done)[2] = !id(notes_done)[2];'
+                          - script.execute: notes_show
+                        widgets:
+                          - label: { id: notes_chk_lbl_2, align: CENTER, text: "\uF00C", text_font: f_body, clickable: false }
+                    - button:
+                        align: RIGHT_MID
+                        x: -100
+                        width: 890
+                        height: 96
+                        bg_opa: TRANSP
+                        shadow_width: 0
+                        on_click:
+                          - script.execute: { id: notes_edit, idx: 2 }
+                        widgets:
+                          - label: { id: notes_txt_2, align: TOP_RIGHT, y: -4, width: 870, text: "", text_font: f_card_title, text_align: RIGHT, long_mode: DOT, clickable: false }
+                          - label: { id: notes_when_2, align: BOTTOM_RIGHT, y: 4, text: "", text_font: f_small, text_color: c_muted, clickable: false }
+                    - button:
+                        align: LEFT_MID
+                        x: 16
+                        width: 64
+                        height: 64
+                        radius: 32
+                        bg_color: c_red
+                        bg_opa: 20%
+                        shadow_width: 0
+                        on_click:
+                          - script.execute: { id: notes_delete, idx: 2 }
+                        widgets:
+                          - label: { align: CENTER, text: "\uF00D", text_font: f_body, text_color: c_red, clickable: false }
+              - obj:
+                  id: notes_row_3
+                  hidden: true
+                  styles: st_row
+                  width: 100%
+                  height: 104
+                  scrollable: false
+                  widgets:
+                    - button:
+                        id: notes_chk_3
+                        align: RIGHT_MID
+                        x: -20
+                        width: 64
+                        height: 64
+                        radius: 32
+                        bg_color: c_purple
+                        bg_opa: 12%
+                        border_color: c_purple
+                        border_width: 3
+                        shadow_width: 0
+                        checked:
+                          bg_color: c_purple
+                          bg_opa: COVER
+                        on_click:
+                          - lambda: 'id(notes_done)[3] = !id(notes_done)[3];'
+                          - script.execute: notes_show
+                        widgets:
+                          - label: { id: notes_chk_lbl_3, align: CENTER, text: "\uF00C", text_font: f_body, clickable: false }
+                    - button:
+                        align: RIGHT_MID
+                        x: -100
+                        width: 890
+                        height: 96
+                        bg_opa: TRANSP
+                        shadow_width: 0
+                        on_click:
+                          - script.execute: { id: notes_edit, idx: 3 }
+                        widgets:
+                          - label: { id: notes_txt_3, align: TOP_RIGHT, y: -4, width: 870, text: "", text_font: f_card_title, text_align: RIGHT, long_mode: DOT, clickable: false }
+                          - label: { id: notes_when_3, align: BOTTOM_RIGHT, y: 4, text: "", text_font: f_small, text_color: c_muted, clickable: false }
+                    - button:
+                        align: LEFT_MID
+                        x: 16
+                        width: 64
+                        height: 64
+                        radius: 32
+                        bg_color: c_red
+                        bg_opa: 20%
+                        shadow_width: 0
+                        on_click:
+                          - script.execute: { id: notes_delete, idx: 3 }
+                        widgets:
+                          - label: { align: CENTER, text: "\uF00D", text_font: f_body, text_color: c_red, clickable: false }
+              - obj:
+                  id: notes_row_4
+                  hidden: true
+                  styles: st_row
+                  width: 100%
+                  height: 104
+                  scrollable: false
+                  widgets:
+                    - button:
+                        id: notes_chk_4
+                        align: RIGHT_MID
+                        x: -20
+                        width: 64
+                        height: 64
+                        radius: 32
+                        bg_color: c_purple
+                        bg_opa: 12%
+                        border_color: c_purple
+                        border_width: 3
+                        shadow_width: 0
+                        checked:
+                          bg_color: c_purple
+                          bg_opa: COVER
+                        on_click:
+                          - lambda: 'id(notes_done)[4] = !id(notes_done)[4];'
+                          - script.execute: notes_show
+                        widgets:
+                          - label: { id: notes_chk_lbl_4, align: CENTER, text: "\uF00C", text_font: f_body, clickable: false }
+                    - button:
+                        align: RIGHT_MID
+                        x: -100
+                        width: 890
+                        height: 96
+                        bg_opa: TRANSP
+                        shadow_width: 0
+                        on_click:
+                          - script.execute: { id: notes_edit, idx: 4 }
+                        widgets:
+                          - label: { id: notes_txt_4, align: TOP_RIGHT, y: -4, width: 870, text: "", text_font: f_card_title, text_align: RIGHT, long_mode: DOT, clickable: false }
+                          - label: { id: notes_when_4, align: BOTTOM_RIGHT, y: 4, text: "", text_font: f_small, text_color: c_muted, clickable: false }
+                    - button:
+                        align: LEFT_MID
+                        x: 16
+                        width: 64
+                        height: 64
+                        radius: 32
+                        bg_color: c_red
+                        bg_opa: 20%
+                        shadow_width: 0
+                        on_click:
+                          - script.execute: { id: notes_delete, idx: 4 }
+                        widgets:
+                          - label: { align: CENTER, text: "\uF00D", text_font: f_body, text_color: c_red, clickable: false }
+              - obj:
+                  id: notes_row_5
+                  hidden: true
+                  styles: st_row
+                  width: 100%
+                  height: 104
+                  scrollable: false
+                  widgets:
+                    - button:
+                        id: notes_chk_5
+                        align: RIGHT_MID
+                        x: -20
+                        width: 64
+                        height: 64
+                        radius: 32
+                        bg_color: c_purple
+                        bg_opa: 12%
+                        border_color: c_purple
+                        border_width: 3
+                        shadow_width: 0
+                        checked:
+                          bg_color: c_purple
+                          bg_opa: COVER
+                        on_click:
+                          - lambda: 'id(notes_done)[5] = !id(notes_done)[5];'
+                          - script.execute: notes_show
+                        widgets:
+                          - label: { id: notes_chk_lbl_5, align: CENTER, text: "\uF00C", text_font: f_body, clickable: false }
+                    - button:
+                        align: RIGHT_MID
+                        x: -100
+                        width: 890
+                        height: 96
+                        bg_opa: TRANSP
+                        shadow_width: 0
+                        on_click:
+                          - script.execute: { id: notes_edit, idx: 5 }
+                        widgets:
+                          - label: { id: notes_txt_5, align: TOP_RIGHT, y: -4, width: 870, text: "", text_font: f_card_title, text_align: RIGHT, long_mode: DOT, clickable: false }
+                          - label: { id: notes_when_5, align: BOTTOM_RIGHT, y: 4, text: "", text_font: f_small, text_color: c_muted, clickable: false }
+                    - button:
+                        align: LEFT_MID
+                        x: 16
+                        width: 64
+                        height: 64
+                        radius: 32
+                        bg_color: c_red
+                        bg_opa: 20%
+                        shadow_width: 0
+                        on_click:
+                          - script.execute: { id: notes_delete, idx: 5 }
+                        widgets:
+                          - label: { align: CENTER, text: "\uF00D", text_font: f_body, text_color: c_red, clickable: false }
+              - obj:
+                  id: notes_row_6
+                  hidden: true
+                  styles: st_row
+                  width: 100%
+                  height: 104
+                  scrollable: false
+                  widgets:
+                    - button:
+                        id: notes_chk_6
+                        align: RIGHT_MID
+                        x: -20
+                        width: 64
+                        height: 64
+                        radius: 32
+                        bg_color: c_purple
+                        bg_opa: 12%
+                        border_color: c_purple
+                        border_width: 3
+                        shadow_width: 0
+                        checked:
+                          bg_color: c_purple
+                          bg_opa: COVER
+                        on_click:
+                          - lambda: 'id(notes_done)[6] = !id(notes_done)[6];'
+                          - script.execute: notes_show
+                        widgets:
+                          - label: { id: notes_chk_lbl_6, align: CENTER, text: "\uF00C", text_font: f_body, clickable: false }
+                    - button:
+                        align: RIGHT_MID
+                        x: -100
+                        width: 890
+                        height: 96
+                        bg_opa: TRANSP
+                        shadow_width: 0
+                        on_click:
+                          - script.execute: { id: notes_edit, idx: 6 }
+                        widgets:
+                          - label: { id: notes_txt_6, align: TOP_RIGHT, y: -4, width: 870, text: "", text_font: f_card_title, text_align: RIGHT, long_mode: DOT, clickable: false }
+                          - label: { id: notes_when_6, align: BOTTOM_RIGHT, y: 4, text: "", text_font: f_small, text_color: c_muted, clickable: false }
+                    - button:
+                        align: LEFT_MID
+                        x: 16
+                        width: 64
+                        height: 64
+                        radius: 32
+                        bg_color: c_red
+                        bg_opa: 20%
+                        shadow_width: 0
+                        on_click:
+                          - script.execute: { id: notes_delete, idx: 6 }
+                        widgets:
+                          - label: { align: CENTER, text: "\uF00D", text_font: f_body, text_color: c_red, clickable: false }
+              - obj:
+                  id: notes_row_7
+                  hidden: true
+                  styles: st_row
+                  width: 100%
+                  height: 104
+                  scrollable: false
+                  widgets:
+                    - button:
+                        id: notes_chk_7
+                        align: RIGHT_MID
+                        x: -20
+                        width: 64
+                        height: 64
+                        radius: 32
+                        bg_color: c_purple
+                        bg_opa: 12%
+                        border_color: c_purple
+                        border_width: 3
+                        shadow_width: 0
+                        checked:
+                          bg_color: c_purple
+                          bg_opa: COVER
+                        on_click:
+                          - lambda: 'id(notes_done)[7] = !id(notes_done)[7];'
+                          - script.execute: notes_show
+                        widgets:
+                          - label: { id: notes_chk_lbl_7, align: CENTER, text: "\uF00C", text_font: f_body, clickable: false }
+                    - button:
+                        align: RIGHT_MID
+                        x: -100
+                        width: 890
+                        height: 96
+                        bg_opa: TRANSP
+                        shadow_width: 0
+                        on_click:
+                          - script.execute: { id: notes_edit, idx: 7 }
+                        widgets:
+                          - label: { id: notes_txt_7, align: TOP_RIGHT, y: -4, width: 870, text: "", text_font: f_card_title, text_align: RIGHT, long_mode: DOT, clickable: false }
+                          - label: { id: notes_when_7, align: BOTTOM_RIGHT, y: 4, text: "", text_font: f_small, text_color: c_muted, clickable: false }
+                    - button:
+                        align: LEFT_MID
+                        x: 16
+                        width: 64
+                        height: 64
+                        radius: 32
+                        bg_color: c_red
+                        bg_opa: 20%
+                        shadow_width: 0
+                        on_click:
+                          - script.execute: { id: notes_delete, idx: 7 }
+                        widgets:
+                          - label: { align: CENTER, text: "\uF00D", text_font: f_body, text_color: c_red, clickable: false }
+              - obj:
+                  id: notes_row_8
+                  hidden: true
+                  styles: st_row
+                  width: 100%
+                  height: 104
+                  scrollable: false
+                  widgets:
+                    - button:
+                        id: notes_chk_8
+                        align: RIGHT_MID
+                        x: -20
+                        width: 64
+                        height: 64
+                        radius: 32
+                        bg_color: c_purple
+                        bg_opa: 12%
+                        border_color: c_purple
+                        border_width: 3
+                        shadow_width: 0
+                        checked:
+                          bg_color: c_purple
+                          bg_opa: COVER
+                        on_click:
+                          - lambda: 'id(notes_done)[8] = !id(notes_done)[8];'
+                          - script.execute: notes_show
+                        widgets:
+                          - label: { id: notes_chk_lbl_8, align: CENTER, text: "\uF00C", text_font: f_body, clickable: false }
+                    - button:
+                        align: RIGHT_MID
+                        x: -100
+                        width: 890
+                        height: 96
+                        bg_opa: TRANSP
+                        shadow_width: 0
+                        on_click:
+                          - script.execute: { id: notes_edit, idx: 8 }
+                        widgets:
+                          - label: { id: notes_txt_8, align: TOP_RIGHT, y: -4, width: 870, text: "", text_font: f_card_title, text_align: RIGHT, long_mode: DOT, clickable: false }
+                          - label: { id: notes_when_8, align: BOTTOM_RIGHT, y: 4, text: "", text_font: f_small, text_color: c_muted, clickable: false }
+                    - button:
+                        align: LEFT_MID
+                        x: 16
+                        width: 64
+                        height: 64
+                        radius: 32
+                        bg_color: c_red
+                        bg_opa: 20%
+                        shadow_width: 0
+                        on_click:
+                          - script.execute: { id: notes_delete, idx: 8 }
+                        widgets:
+                          - label: { align: CENTER, text: "\uF00D", text_font: f_body, text_color: c_red, clickable: false }
+              - obj:
+                  id: notes_row_9
+                  hidden: true
+                  styles: st_row
+                  width: 100%
+                  height: 104
+                  scrollable: false
+                  widgets:
+                    - button:
+                        id: notes_chk_9
+                        align: RIGHT_MID
+                        x: -20
+                        width: 64
+                        height: 64
+                        radius: 32
+                        bg_color: c_purple
+                        bg_opa: 12%
+                        border_color: c_purple
+                        border_width: 3
+                        shadow_width: 0
+                        checked:
+                          bg_color: c_purple
+                          bg_opa: COVER
+                        on_click:
+                          - lambda: 'id(notes_done)[9] = !id(notes_done)[9];'
+                          - script.execute: notes_show
+                        widgets:
+                          - label: { id: notes_chk_lbl_9, align: CENTER, text: "\uF00C", text_font: f_body, clickable: false }
+                    - button:
+                        align: RIGHT_MID
+                        x: -100
+                        width: 890
+                        height: 96
+                        bg_opa: TRANSP
+                        shadow_width: 0
+                        on_click:
+                          - script.execute: { id: notes_edit, idx: 9 }
+                        widgets:
+                          - label: { id: notes_txt_9, align: TOP_RIGHT, y: -4, width: 870, text: "", text_font: f_card_title, text_align: RIGHT, long_mode: DOT, clickable: false }
+                          - label: { id: notes_when_9, align: BOTTOM_RIGHT, y: 4, text: "", text_font: f_small, text_color: c_muted, clickable: false }
+                    - button:
+                        align: LEFT_MID
+                        x: 16
+                        width: 64
+                        height: 64
+                        radius: 32
+                        bg_color: c_red
+                        bg_opa: 20%
+                        shadow_width: 0
+                        on_click:
+                          - script.execute: { id: notes_delete, idx: 9 }
+                        widgets:
+                          - label: { align: CENTER, text: "\uF00D", text_font: f_body, text_color: c_red, clickable: false }
+              - obj:
+                  id: notes_row_10
+                  hidden: true
+                  styles: st_row
+                  width: 100%
+                  height: 104
+                  scrollable: false
+                  widgets:
+                    - button:
+                        id: notes_chk_10
+                        align: RIGHT_MID
+                        x: -20
+                        width: 64
+                        height: 64
+                        radius: 32
+                        bg_color: c_purple
+                        bg_opa: 12%
+                        border_color: c_purple
+                        border_width: 3
+                        shadow_width: 0
+                        checked:
+                          bg_color: c_purple
+                          bg_opa: COVER
+                        on_click:
+                          - lambda: 'id(notes_done)[10] = !id(notes_done)[10];'
+                          - script.execute: notes_show
+                        widgets:
+                          - label: { id: notes_chk_lbl_10, align: CENTER, text: "\uF00C", text_font: f_body, clickable: false }
+                    - button:
+                        align: RIGHT_MID
+                        x: -100
+                        width: 890
+                        height: 96
+                        bg_opa: TRANSP
+                        shadow_width: 0
+                        on_click:
+                          - script.execute: { id: notes_edit, idx: 10 }
+                        widgets:
+                          - label: { id: notes_txt_10, align: TOP_RIGHT, y: -4, width: 870, text: "", text_font: f_card_title, text_align: RIGHT, long_mode: DOT, clickable: false }
+                          - label: { id: notes_when_10, align: BOTTOM_RIGHT, y: 4, text: "", text_font: f_small, text_color: c_muted, clickable: false }
+                    - button:
+                        align: LEFT_MID
+                        x: 16
+                        width: 64
+                        height: 64
+                        radius: 32
+                        bg_color: c_red
+                        bg_opa: 20%
+                        shadow_width: 0
+                        on_click:
+                          - script.execute: { id: notes_delete, idx: 10 }
+                        widgets:
+                          - label: { align: CENTER, text: "\uF00D", text_font: f_body, text_color: c_red, clickable: false }
+              - obj:
+                  id: notes_row_11
+                  hidden: true
+                  styles: st_row
+                  width: 100%
+                  height: 104
+                  scrollable: false
+                  widgets:
+                    - button:
+                        id: notes_chk_11
+                        align: RIGHT_MID
+                        x: -20
+                        width: 64
+                        height: 64
+                        radius: 32
+                        bg_color: c_purple
+                        bg_opa: 12%
+                        border_color: c_purple
+                        border_width: 3
+                        shadow_width: 0
+                        checked:
+                          bg_color: c_purple
+                          bg_opa: COVER
+                        on_click:
+                          - lambda: 'id(notes_done)[11] = !id(notes_done)[11];'
+                          - script.execute: notes_show
+                        widgets:
+                          - label: { id: notes_chk_lbl_11, align: CENTER, text: "\uF00C", text_font: f_body, clickable: false }
+                    - button:
+                        align: RIGHT_MID
+                        x: -100
+                        width: 890
+                        height: 96
+                        bg_opa: TRANSP
+                        shadow_width: 0
+                        on_click:
+                          - script.execute: { id: notes_edit, idx: 11 }
+                        widgets:
+                          - label: { id: notes_txt_11, align: TOP_RIGHT, y: -4, width: 870, text: "", text_font: f_card_title, text_align: RIGHT, long_mode: DOT, clickable: false }
+                          - label: { id: notes_when_11, align: BOTTOM_RIGHT, y: 4, text: "", text_font: f_small, text_color: c_muted, clickable: false }
+                    - button:
+                        align: LEFT_MID
+                        x: 16
+                        width: 64
+                        height: 64
+                        radius: 32
+                        bg_color: c_red
+                        bg_opa: 20%
+                        shadow_width: 0
+                        on_click:
+                          - script.execute: { id: notes_delete, idx: 11 }
+                        widgets:
+                          - label: { align: CENTER, text: "\uF00D", text_font: f_body, text_color: c_red, clickable: false }
+
+        # ---- writing (covers the list) ----
+        - obj:
+            id: notes_editor
             hidden: true
-            align: BOTTOM_MID
-            width: 100%
-            height: 440
-            bg_color: c_bg
-            items:
-              text_font: f_body
-              bg_color: c_card
-              text_color: c_text
-              radius: 12
-              pressed:
-                bg_color: c_card2
-              checked:
-                bg_color: c_card2
-                text_color: c_text
+            x: 0
+            y: 150
+            width: 1280
+            height: 650
+            styles: st_page
+            pad_all: 0
+            border_width: 0
+            radius: 0
+            scrollable: false
+            widgets:
+              - textarea:
+                  id: notes_ta
+                  align: TOP_RIGHT
+                  x: -40
+                  y: 0
+                  width: 900
+                  height: 190
+                  max_length: 60
+                  text_font: f_title
+                  text_color: c_text
+                  bg_color: c_card
+                  border_width: 0
+                  radius: 18
+                  text_align: RIGHT
+                  placeholder_text: "..."
+                  on_change:
+                    - lambda: |-
+                        // Re-join Arabic letters as they are typed
+                        if (id(notes_reshaping)) return;
+                        id(notes_reshaping) = true;
+                        lv_obj_t *ta = id(notes_ta);
+                        std::string plain = p4_deshape(lv_textarea_get_text(ta));
+                        lv_textarea_set_text(ta, plain.c_str());
+                        id(notes_reshaping) = false;
+              - obj:
+                  align: TOP_LEFT
+                  x: 40
+                  y: 0
+                  width: 260
+                  height: 190
+                  styles: st_transparent
+                  scrollable: false
+                  layout:
+                    type: FLEX
+                    flex_flow: COLUMN
+                    pad_row: 10
+                  widgets:
+                    - button:
+                        width: 100%
+                        height: 90
+                        styles: st_accent
+                        on_click:
+                          - script.execute: notes_save
+                        widgets:
+                          - label: { align: CENTER, text: "حفظ", text_font: f_title }
+                    - obj:
+                        width: 100%
+                        height: 90
+                        styles: st_transparent
+                        scrollable: false
+                        widgets:
+                          - button:
+                              align: LEFT_MID
+                              width: 125
+                              height: 90
+                              on_click:
+                                - script.execute: notes_show
+                              widgets:
+                                - label: { align: CENTER, text: "إلغاء" }
+                          - button:
+                              align: RIGHT_MID
+                              width: 125
+                              height: 90
+                              on_click:
+                                - lambda: 'p4_keyboard_toggle_lang(id(notes_kb)->obj);'
+                              widgets:
+                                - label: { align: CENTER, text: "ع/EN", base_dir: LTR }
+              - keyboard:
+                  id: notes_kb
+                  textarea: notes_ta
+                  mode: TEXT_LOWER
+                  align: BOTTOM_MID
+                  width: 100%
+                  height: 440
+                  bg_color: c_bg
+                  items:
+                    text_font: f_body
+                    bg_color: c_card
+                    text_color: c_text
+                    radius: 12
+                    pressed:
+                      bg_color: c_card2
+                    checked:
+                      bg_color: c_card2
+                      text_color: c_text
+                  on_ready:
+                    - script.execute: notes_save
 
 script:
-  # Reading mode + update the home widget
+  # List mode + home widget
   - id: notes_show
     then:
       - lambda: |-
-          const char *txt = id(notes_saved).data();
-          bool empty = txt[0] == 0;
-          lv_label_set_text(id(notes_view), empty ? "مفيش ملاحظات لسه. اضغط تعديل واكتب." : txt);
-          std::string first(txt);
-          auto nl = first.find('\n');
-          if (nl != std::string::npos) first = first.substr(0, nl);
-          lv_label_set_text(id(note_sub), empty ? "اضغط عشان تكتب ملاحظة" : first.c_str());
-          for (auto *o : {id(notes_ta), id(notes_edit_btns), id(notes_kb)->obj}) lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
-          for (auto *o : {id(notes_view_box), id(notes_edit_btn)}) lv_obj_clear_flag(o, LV_OBJ_FLAG_HIDDEN);
+          lv_obj_t *row[] = {id(notes_row_0), id(notes_row_1), id(notes_row_2), id(notes_row_3), id(notes_row_4), id(notes_row_5), id(notes_row_6), id(notes_row_7), id(notes_row_8), id(notes_row_9), id(notes_row_10), id(notes_row_11)};
+          lv_obj_t *chk[] = {id(notes_chk_0), id(notes_chk_1), id(notes_chk_2), id(notes_chk_3), id(notes_chk_4), id(notes_chk_5), id(notes_chk_6), id(notes_chk_7), id(notes_chk_8), id(notes_chk_9), id(notes_chk_10), id(notes_chk_11)};
+          lv_obj_t *chl[] = {id(notes_chk_lbl_0), id(notes_chk_lbl_1), id(notes_chk_lbl_2), id(notes_chk_lbl_3), id(notes_chk_lbl_4), id(notes_chk_lbl_5), id(notes_chk_lbl_6), id(notes_chk_lbl_7), id(notes_chk_lbl_8), id(notes_chk_lbl_9), id(notes_chk_lbl_10), id(notes_chk_lbl_11)};
+          lv_obj_t *txt[] = {id(notes_txt_0), id(notes_txt_1), id(notes_txt_2), id(notes_txt_3), id(notes_txt_4), id(notes_txt_5), id(notes_txt_6), id(notes_txt_7), id(notes_txt_8), id(notes_txt_9), id(notes_txt_10), id(notes_txt_11)};
+          lv_obj_t *when[] = {id(notes_when_0), id(notes_when_1), id(notes_when_2), id(notes_when_3), id(notes_when_4), id(notes_when_5), id(notes_when_6), id(notes_when_7), id(notes_when_8), id(notes_when_9), id(notes_when_10), id(notes_when_11)};
+          bool h24 = id(clock_24h).state;
+          int count = 0, open = 0;
+          const char *first_open = nullptr;
+          for (int i = 0; i < 12; i++) {
+            if (id(notes_time)[i] == 0) { lv_obj_add_flag(row[i], LV_OBJ_FLAG_HIDDEN); continue; }
+            count++;
+            bool done = id(notes_done)[i];
+            if (!done) { open++; if (!first_open) first_open = id(notes_text)[i].data(); }
+            lv_obj_clear_flag(row[i], LV_OBJ_FLAG_HIDDEN);
+            lv_label_set_text(txt[i], id(notes_text)[i].data());
+            lv_obj_set_style_text_decor(txt[i], done ? LV_TEXT_DECOR_STRIKETHROUGH : LV_TEXT_DECOR_NONE, 0);
+            lv_obj_set_style_text_opa(txt[i], done ? LV_OPA_50 : LV_OPA_COVER, 0);
+            lv_obj_set_style_text_opa(chl[i], done ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+            if (done) lv_obj_add_state(chk[i], LV_STATE_CHECKED); else lv_obj_clear_state(chk[i], LV_STATE_CHECKED);
+            ESPTime w = ESPTime::from_epoch_local(id(notes_time)[i]);
+            std::string ws = std::string("أضيفت ") + P4_DAYS[(w.day_of_week + 6) % 7] + " " + std::to_string(w.day_of_month) + " " +
+                             P4_MONTHS[(w.month + 11) % 12] + "   " + p4_hm(w.hour, w.minute, h24);
+            if (done) ws += "   (تمت)";
+            lv_label_set_text(when[i], ws.c_str());
+          }
+          if (count) lv_obj_add_flag(id(notes_empty), LV_OBJ_FLAG_HIDDEN); else lv_obj_clear_flag(id(notes_empty), LV_OBJ_FLAG_HIDDEN);
+          if (count >= 12) lv_obj_add_flag(id(notes_add_btn), LV_OBJ_FLAG_HIDDEN); else lv_obj_clear_flag(id(notes_add_btn), LV_OBJ_FLAG_HIDDEN);
+          lv_obj_add_flag(id(notes_editor), LV_OBJ_FLAG_HIDDEN);
+          // home widget
+          if (!count) {
+            lv_label_set_text(id(note_title), "ملاحظات");
+            lv_label_set_text(id(note_sub), "اضغط عشان تضيف ملاحظة");
+          } else {
+            lv_label_set_text(id(note_title), open ? str_sprintf("ملاحظات   فاضل %d", open).c_str() : "ملاحظات   كله تمام");
+            lv_label_set_text(id(note_sub), first_open ? first_open : "كل الملاحظات اتعملت");
+          }
 
-  # Writing mode
+  # Writing mode: idx = slot to edit, -1 = new note
   - id: notes_edit
+    parameters:
+      idx: int
     then:
       - lambda: |-
+          id(notes_editing) = idx;
           id(notes_reshaping) = true;
-          lv_textarea_set_text(id(notes_ta), id(notes_saved).data());
+          lv_textarea_set_text(id(notes_ta), idx >= 0 ? id(notes_text)[idx].data() : "");
           id(notes_reshaping) = false;
-          for (auto *o : {id(notes_view_box), id(notes_edit_btn)}) lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
-          for (auto *o : {id(notes_ta), id(notes_edit_btns), id(notes_kb)->obj}) lv_obj_clear_flag(o, LV_OBJ_FLAG_HIDDEN);
+          lv_obj_clear_flag(id(notes_editor), LV_OBJ_FLAG_HIDDEN);
           lv_obj_add_state(id(notes_ta), LV_STATE_FOCUSED);
 
   - id: notes_save
     then:
       - lambda: |-
           std::string plain = p4_deshape(lv_textarea_get_text(id(notes_ta)));
-          auto &buf = id(notes_saved);
-          buf.fill(0);
-          strncpy(buf.data(), plain.c_str(), buf.size() - 1);
+          while (!plain.empty() && (plain.back() == ' ' || plain.back() == '\n')) plain.pop_back();
+          int idx = id(notes_editing);
+          if (plain.empty()) { id(notes_editing) = -1; return; }
+          auto &T = id(notes_text);
+          auto &W = id(notes_time);
+          auto &D = id(notes_done);
+          if (idx < 0) {
+            // newest on top: shift everything down one slot (the oldest drops off when full)
+            for (int i = 11; i > 0; i--) { T[i] = T[i - 1]; W[i] = W[i - 1]; D[i] = D[i - 1]; }
+            idx = 0;
+            auto t = id(clock_time).now();
+            W[0] = t.is_valid() ? (uint32_t) t.timestamp : 1;
+            D[0] = false;
+          }
+          T[idx].fill(0);
+          strncpy(T[idx].data(), plain.c_str(), T[idx].size() - 1);
+          id(notes_editing) = -1;
+      - script.execute: notes_show
+
+  - id: notes_delete
+    parameters:
+      idx: int
+    then:
+      - lambda: |-
+          auto &T = id(notes_text);
+          auto &W = id(notes_time);
+          auto &D = id(notes_done);
+          for (int i = idx; i < 11; i++) { T[i] = T[i + 1]; W[i] = W[i + 1]; D[i] = D[i + 1]; }
+          T[11].fill(0); W[11] = 0; D[11] = false;
       - script.execute: notes_show
