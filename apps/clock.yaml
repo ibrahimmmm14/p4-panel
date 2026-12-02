@@ -1,0 +1,73 @@
+# =============================================================================
+# APP: Clock — big clock widget on the home screen + full-screen clock page.
+# =============================================================================
+lvgl:
+  pages:
+    - id: !extend page_home
+      widgets:
+        - obj:
+            id: !extend home_widgets
+            widgets:
+              # Big widget: time, Gregorian date, Hijri date
+              - button:
+                  styles: st_card
+                  base_dir: LTR
+                  bg_opa: TRANSP
+                  width: 540
+                  height: 546
+                  scrollable: false
+                  on_click:
+                    - lvgl.page.show: { id: page_clock, animation: FADE_IN, time: 150ms }
+                  layout:
+                    pad_row: 0
+                    type: FLEX
+                    flex_flow: COLUMN
+                    flex_align_main: CENTER
+                    flex_align_cross: END
+                    flex_align_track: END
+                  pad_right: 8
+                  widgets:
+                    - label: { id: clk_home_time, text: "--:--", text_font: f_clock_xl, clickable: false }
+                    - label: { id: clk_home_date, text: "", text_font: f_title, clickable: false }
+                    - label: { id: clk_home_hijri, text: "", text_font: f_body, text_color: c_muted, clickable: false }
+        - obj:
+            id: !extend dock
+            widgets:
+              - !include { file: _parts/dock_item.yaml, vars: { page: page_clock, icon: "\U000F0150", color: c_accent, name: "الساعة" } }
+
+    - id: page_clock
+      styles: st_page
+      scrollable: false
+      widgets:
+        - !include { file: _parts/app_header.yaml, vars: { title: "الساعة", back: page_home } }
+        - obj:
+            align: CENTER
+            y: 40
+            width: 1200
+            height: 560
+            styles: st_transparent
+            scrollable: false
+            layout:
+              type: FLEX
+              flex_flow: COLUMN
+              flex_align_main: CENTER
+              flex_align_cross: CENTER
+              flex_align_track: CENTER
+            widgets:
+              - label: { id: clk_page_time, text: "--:--", text_font: f_clock_xl }
+              - label: { id: clk_page_date, text: "", text_font: f_title }
+              - label: { id: clk_page_hijri, text: "", text_font: f_body, text_color: c_muted }
+
+script:
+  - id: !extend ev_minute
+    then:
+      - lambda: |-
+          auto t = id(clock_time).now();
+          if (!t.is_valid()) return;
+          std::string hm = p4_hm(t.hour, t.minute, id(clock_24h).state);
+          std::string date = std::string(P4_DAYS[t.day_of_week - 1]) + " " + to_string(t.day_of_month) + " " +
+                             P4_MONTHS[t.month - 1] + " " + to_string(t.year);
+          std::string hijri = id(hijri_text);
+          for (auto *l : {id(clk_home_time), id(clk_page_time)}) lv_label_set_text(l, hm.c_str());
+          for (auto *l : {id(clk_home_date), id(clk_page_date)}) lv_label_set_text(l, date.c_str());
+          for (auto *l : {id(clk_home_hijri), id(clk_page_hijri)}) lv_label_set_text(l, hijri.c_str());

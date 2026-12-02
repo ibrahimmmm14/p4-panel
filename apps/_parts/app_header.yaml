@@ -1,0 +1,22 @@
+# Top of every app page: back button (top right, Arabic) + centered title.
+#   !include { file: _parts/app_header.yaml, vars: { title: "الطقس", back: page_home } }
+obj:
+  x: 0
+  y: 60
+  width: 1280
+  height: 84
+  styles: st_transparent
+  scrollable: false
+  widgets:
+    - button:
+        align: RIGHT_MID
+        x: -28
+        width: 96
+        height: 72
+        bg_color: c_glass
+        bg_opa: 10%
+        on_click:
+          - lvgl.page.show: { id: "${back}", animation: FADE_IN, time: 150ms }
+        widgets:
+          - label: { align: CENTER, text: "\U000F0054", text_font: f_icons_small }
+    - label: { align: CENTER, text: "${title}", text_font: f_title }

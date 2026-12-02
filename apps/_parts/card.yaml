@@ -1,0 +1,44 @@
+# A home-screen widget card (620 x 170). Text is filled by the app's scripts via
+# the ids ${key}_title / ${key}_sub / ${key}_icon.
+#   !include { file: _parts/card.yaml, vars: { key: wx, page: page_weather, icon: "\U000F0599", color: c_sun, title: "--", sub: "" } }
+button:
+  styles: st_card
+  base_dir: LTR          # parent is RTL; keep our own alignments as written
+  width: 620
+  height: 170
+  scrollable: false
+  pressed:
+    bg_opa: 14%
+  on_click:
+    - lvgl.page.show: { id: "${page}", animation: FADE_IN, time: 150ms }
+  widgets:
+    - obj:
+        align: RIGHT_MID
+        x: -26
+        width: 96
+        height: 96
+        radius: 48
+        bg_color: "${color}"
+        bg_opa: 18%
+        clickable: false
+        scrollable: false
+        widgets:
+          - label: { id: "${key}_icon", align: CENTER, text: "${icon}", text_font: f_icons, text_color: "${color}" }
+    - obj:
+        align: RIGHT_MID
+        x: -140
+        width: 450
+        height: 150
+        styles: st_transparent
+        clickable: false
+        scrollable: false
+        layout:
+          pad_row: 2
+          type: FLEX
+          flex_flow: COLUMN
+          flex_align_main: CENTER
+          flex_align_cross: END
+          flex_align_track: END
+        widgets:
+          - label: { id: "${key}_title", width: 100%, text: "${title}", text_font: f_card_title, text_align: RIGHT, long_mode: DOT, clickable: false }
+          - label: { id: "${key}_sub", width: 100%, text: "${sub}", text_font: f_body, text_color: c_muted, text_align: RIGHT, long_mode: DOT, clickable: false }

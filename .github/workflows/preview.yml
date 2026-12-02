@@ -1,0 +1,56 @@
+name: Preview screenshots
+# Renders the real UI (core/ + apps/) in the ESPHome simulator on every push and
+# uploads a PNG of every screen as the "screenshots" artifact of the run.
+# Use it to SEE a change before / after it reaches the panel.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+env:
+  ESPHOME_VERSION: "2026.11.1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preview-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+
+      - name: Install SDL + ESPHome
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libsdl2-dev ninja-build
+          pip install -q "esphome==${ESPHOME_VERSION}" pillow
+
+      - name: Build simulator
+        run: esphome compile sim/sim.yaml
+
+      - name: Render every screen
+        run: |
+          SDL_VIDEODRIVER=dummy timeout 180 sim/.esphome/build/p4-sim/.pioenvs/p4-sim/program
+          mkdir -p shots
+          python - <<'PY'
+          import glob, os
+          from PIL import Image
+          n = 0
+          for f in sorted(glob.glob("sim/.esphome/snapshots/p4-sim/*.bmp")):
+              Image.open(f).save("shots/" + os.path.basename(f)[:-4] + ".png")
+              n += 1
+          print(n, "screenshots")
+          assert n > 0, "simulator produced no screenshots"
+          PY
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: shots/

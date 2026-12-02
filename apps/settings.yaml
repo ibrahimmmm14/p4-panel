@@ -1,0 +1,338 @@
+# =============================================================================
+# APP: Settings (system app — keep it). Wi-Fi, clock, region, screen, updates.
+# Hardware actions (connect Wi-Fi, brightness, check updates) are scripts that
+# core/device.yaml implements on the panel and sim/stubs.yaml fakes in the simulator:
+#   wifi_connect(ssid, password)  wifi_rescan  set_brightness(level)  check_updates
+# The Wi-Fi page itself is in apps/settings_wifi.yaml.
+# =============================================================================
+packages:
+  wifi_page: !include settings_wifi.yaml
+
+esphome:
+  on_boot:
+    - priority: -20
+      then:
+        - lambda: |-
+            // Region list for the roller, from core/regions.h
+            std::string opts;
+            for (size_t i = 0; i < P4_REGION_COUNT; i++) { if (i) opts += "\n"; opts += P4_REGIONS[i].name; }
+            lv_roller_set_options(id(region_roller)->obj, opts.c_str(), LV_ROLLER_MODE_NORMAL);
+        - script.execute: settings_refresh
+
+lvgl:
+  pages:
+    - id: !extend page_home
+      widgets:
+        - obj:
+            id: !extend dock
+            widgets:
+              - !include { file: _parts/dock_item.yaml, vars: { page: page_settings, icon: "\U000F0493", color: c_grey, name: "الإعدادات" } }
+
+    # ---------------- settings menu ----------------
+    - id: page_settings
+      styles: st_page
+      scrollable: false
+      widgets:
+        - !include { file: _parts/app_header.yaml, vars: { title: "الإعدادات", back: page_home } }
+        - obj:
+            align: TOP_MID
+            y: 160
+            width: 1000
+            height: 620
+            styles: st_transparent
+            scrollbar_mode: "OFF"
+            layout:
+              pad_row: 14
+              type: FLEX
+              flex_flow: COLUMN
+            widgets:
+              - button:
+                  styles: st_row
+                  width: 100%
+                  height: 92
+                  scrollable: false
+                  on_click:
+                    - lvgl.page.show: { id: page_wifi, animation: FADE_IN, time: 150ms }
+                  widgets:
+                    - obj:
+                        align: RIGHT_MID
+                        x: -20
+                        width: 60
+                        height: 60
+                        radius: 18
+                        bg_color: c_accent
+                        clickable: false
+                        scrollable: false
+                        widgets:
+                          - label: { align: CENTER, text: "\U000F05A9", text_font: f_icons_dock, text_color: c_white }
+                    - label: { align: RIGHT_MID, x: -104, text: "الواي فاي", text_font: f_title, clickable: false }
+                    - label: { id: set_wifi_val, align: LEFT_MID, x: 64, width: 420, text: "غير متصل", text_align: LEFT, long_mode: DOT, text_color: c_muted, clickable: false }
+                    - label: { align: LEFT_MID, x: 16, text: "\U000F0141", text_font: f_icons_small, text_color: c_muted, clickable: false }
+              - button:
+                  styles: st_row
+                  width: 100%
+                  height: 92
+                  scrollable: false
+                  on_click:
+                    - lvgl.page.show: { id: page_set_time, animation: FADE_IN, time: 150ms }
+                  widgets:
+                    - obj:
+                        align: RIGHT_MID
+                        x: -20
+                        width: 60
+                        height: 60
+                        radius: 18
+                        bg_color: c_orange
+                        clickable: false
+                        scrollable: false
+                        widgets:
+                          - label: { align: CENTER, text: "\U000F0150", text_font: f_icons_dock, text_color: c_white }
+                    - label: { align: RIGHT_MID, x: -104, text: "الساعة", text_font: f_title, clickable: false }
+                    - label: { id: set_time_val, align: LEFT_MID, x: 64, width: 420, text: "", text_align: LEFT, long_mode: DOT, text_color: c_muted, clickable: false }
+                    - label: { align: LEFT_MID, x: 16, text: "\U000F0141", text_font: f_icons_small, text_color: c_muted, clickable: false }
+              - button:
+                  styles: st_row
+                  width: 100%
+                  height: 92
+                  scrollable: false
+                  on_click:
+                    - lvgl.page.show: { id: page_set_region, animation: FADE_IN, time: 150ms }
+                  widgets:
+                    - obj:
+                        align: RIGHT_MID
+                        x: -20
+                        width: 60
+                        height: 60
+                        radius: 18
+                        bg_color: c_green
+                        clickable: false
+                        scrollable: false
+                        widgets:
+                          - label: { align: CENTER, text: "\U000F034E", text_font: f_icons_dock, text_color: c_white }
+                    - label: { align: RIGHT_MID, x: -104, text: "المنطقة", text_font: f_title, clickable: false }
+                    - label: { id: set_region_val, align: LEFT_MID, x: 64, width: 420, text: "", text_align: LEFT, long_mode: DOT, text_color: c_muted, clickable: false }
+                    - label: { align: LEFT_MID, x: 16, text: "\U000F0141", text_font: f_icons_small, text_color: c_muted, clickable: false }
+              - button:
+                  styles: st_row
+                  width: 100%
+                  height: 92
+                  scrollable: false
+                  on_click:
+                    - lvgl.page.show: { id: page_set_display, animation: FADE_IN, time: 150ms }
+                  widgets:
+                    - obj:
+                        align: RIGHT_MID
+                        x: -20
+                        width: 60
+                        height: 60
+                        radius: 18
+                        bg_color: c_purple
+                        clickable: false
+                        scrollable: false
+                        widgets:
+                          - label: { align: CENTER, text: "\U000F00DF", text_font: f_icons_dock, text_color: c_white }
+                    - label: { align: RIGHT_MID, x: -104, text: "الشاشة", text_font: f_title, clickable: false }
+                    - label: { id: set_display_val, align: LEFT_MID, x: 64, width: 420, text: "", text_align: LEFT, long_mode: DOT, text_color: c_muted, clickable: false }
+                    - label: { align: LEFT_MID, x: 16, text: "\U000F0141", text_font: f_icons_small, text_color: c_muted, clickable: false }
+              - button:
+                  styles: st_row
+                  width: 100%
+                  height: 92
+                  scrollable: false
+                  on_click:
+                    - lvgl.page.show: { id: page_set_updates, animation: FADE_IN, time: 150ms }
+                  widgets:
+                    - obj:
+                        align: RIGHT_MID
+                        x: -20
+                        width: 60
+                        height: 60
+                        radius: 18
+                        bg_color: c_pink
+                        clickable: false
+                        scrollable: false
+                        widgets:
+                          - label: { align: CENTER, text: "\U000F06B0", text_font: f_icons_dock, text_color: c_white }
+                    - label: { align: RIGHT_MID, x: -104, text: "التحديثات", text_font: f_title, clickable: false }
+                    - label: { id: set_upd_val, align: LEFT_MID, x: 64, width: 420, text: "${firmware_version}", text_align: LEFT, long_mode: DOT, text_color: c_muted, clickable: false }
+                    - label: { align: LEFT_MID, x: 16, text: "\U000F0141", text_font: f_icons_small, text_color: c_muted, clickable: false }
+
+    # ---------------- clock ----------------
+    - id: page_set_time
+      styles: st_page
+      scrollable: false
+      widgets:
+        - !include { file: _parts/app_header.yaml, vars: { title: "الساعة", back: page_settings } }
+        - label: { id: time_preview, align: TOP_MID, y: 170, text: "--:--", text_font: f_clock }
+        - obj:
+            styles: st_row
+            align: TOP_MID
+            y: 360
+            width: 1000
+            height: 100
+            scrollable: false
+            widgets:
+              - label: { align: RIGHT_MID, x: -30, text: "نظام 24 ساعة", text_font: f_title }
+              - switch:
+                  id: time_24h_sw
+                  align: LEFT_MID
+                  x: 30
+                  width: 110
+                  height: 56
+                  on_change:
+                    - if:
+                        condition:
+                          lambda: 'return x;'
+                        then:
+                          - switch.turn_on: clock_24h
+                        else:
+                          - switch.turn_off: clock_24h
+        - obj:
+            styles: st_row
+            align: TOP_MID
+            y: 480
+            width: 1000
+            height: 100
+            scrollable: false
+            widgets:
+              - label: { align: RIGHT_MID, x: -30, text: "المنطقة الزمنية", text_font: f_title }
+              - label: { id: time_tz_val, align: LEFT_MID, x: 30, text: "", text_color: c_muted }
+        - label:
+            align: TOP_MID
+            y: 610
+            width: 1000
+            text_align: CENTER
+            long_mode: WRAP
+            text_color: c_muted
+            text: "الوقت بيتظبط لوحده من الإنترنت، والمنطقة الزمنية بتتغير مع المنطقة."
+
+    # ---------------- region ----------------
+    - id: page_set_region
+      styles: st_page
+      scrollable: false
+      widgets:
+        - !include { file: _parts/app_header.yaml, vars: { title: "المنطقة", back: page_settings } }
+        - label:
+            align: TOP_MID
+            y: 160
+            text: "اختار مدينتك عشان الطقس ومواقيت الصلاة والساعة"
+            text_color: c_muted
+        - roller:
+            id: region_roller
+            align: TOP_MID
+            y: 220
+            width: 620
+            visible_row_count: 5
+            options: ["..."]
+            text_font: f_title
+            text_color: c_muted
+            bg_color: c_glass
+            bg_opa: 7%
+            border_width: 0
+            radius: 24
+            text_align: CENTER
+            selected:
+              bg_color: c_accent
+              text_color: c_white
+        - button:
+            align: BOTTOM_MID
+            y: -40
+            width: 320
+            height: 84
+            bg_color: c_accent
+            on_click:
+              - number.set:
+                  id: region_sel
+                  value: !lambda 'return (float) lv_roller_get_selected(id(region_roller)->obj);'
+              - lvgl.page.show: { id: page_settings, animation: FADE_IN, time: 150ms }
+            widgets:
+              - label: { align: CENTER, text: "حفظ", text_font: f_title }
+
+    # ---------------- screen ----------------
+    - id: page_set_display
+      styles: st_page
+      scrollable: false
+      widgets:
+        - !include { file: _parts/app_header.yaml, vars: { title: "الشاشة", back: page_settings } }
+        - obj:
+            styles: st_row
+            align: TOP_MID
+            y: 200
+            width: 1000
+            height: 180
+            scrollable: false
+            widgets:
+              - label: { align: TOP_RIGHT, x: -30, y: 18, text: "السطوع", text_font: f_title }
+              - label: { id: bright_val, align: TOP_LEFT, x: 30, y: 24, text: "80%", text_color: c_muted }
+              - slider:
+                  id: bright_slider
+                  align: BOTTOM_MID
+                  y: -40
+                  width: 900
+                  height: 22
+                  min_value: 5
+                  max_value: 100
+                  value: 80
+                  bg_color: c_card2
+                  indicator:
+                    bg_color: c_accent
+                  knob:
+                    bg_color: c_white
+                  on_change:
+                    - lvgl.label.update: { id: bright_val, text: !lambda 'return str_sprintf("%d%%", (int) x);' }
+                  on_release:
+                    - script.execute: { id: set_brightness, level: !lambda 'return (int) x;' }
+
+    # ---------------- updates ----------------
+    - id: page_set_updates
+      styles: st_page
+      scrollable: false
+      widgets:
+        - !include { file: _parts/app_header.yaml, vars: { title: "التحديثات", back: page_settings } }
+        - label: { align: TOP_MID, y: 180, text: "\U000F06B0", text_font: f_icons, text_color: c_pink }
+        - label: { align: TOP_MID, y: 260, text: "النسخة ${firmware_version}", text_font: f_title }
+        - label:
+            align: TOP_MID
+            y: 330
+            width: 1000
+            text_align: CENTER
+            long_mode: WRAP
+            text_color: c_muted
+            text: "الشاشة بتحدّث نفسها لوحدها من GitHub كل 5 دقايق لما يكون فيه نسخة جديدة."
+        - label: { id: upd_status, align: TOP_MID, y: 430, text: "", text_color: c_muted }
+        - button:
+            align: TOP_MID
+            y: 500
+            width: 380
+            height: 84
+            bg_color: c_accent
+            on_click:
+              - lvgl.label.update: { id: upd_status, text: "جاري البحث عن تحديث..." }
+              - script.execute: check_updates
+            widgets:
+              - label: { align: CENTER, text: "دوّر على تحديث", text_font: f_title }
+
+script:
+  # Refresh the values shown in the settings screens
+  - id: settings_refresh
+    then:
+      - lambda: |-
+          const P4Region &r = p4_region((int) id(region_sel).state);
+          lv_label_set_text(id(set_region_val), r.name);
+          int off = r.utc_offset_min;
+          std::string tz = off % 60 ? str_sprintf("UTC%+d:%02d", off / 60, abs(off % 60)) : str_sprintf("UTC%+d", off / 60);
+          lv_label_set_text(id(time_tz_val), (std::string(r.name) + "   " + tz).c_str());
+          lv_roller_set_selected(id(region_roller)->obj, (uint32_t) id(region_sel).state, LV_ANIM_OFF);
+          bool h24 = id(clock_24h).state;
+          if (h24) lv_obj_add_state(id(time_24h_sw), LV_STATE_CHECKED); else lv_obj_clear_state(id(time_24h_sw), LV_STATE_CHECKED);
+          lv_label_set_text(id(set_time_val), h24 ? "24 ساعة" : "12 ساعة");
+          lv_label_set_text(id(set_display_val), lv_label_get_text(id(bright_val)));
+
+  - id: !extend ev_minute
+    then:
+      - lambda: |-
+          auto t = id(clock_time).now();
+          if (t.is_valid()) {
+            lv_label_set_text(id(time_preview), p4_hm(t.hour, t.minute, id(clock_24h).state).c_str());
+          }
+      - script.execute: settings_refresh

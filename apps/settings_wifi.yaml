@@ -1,0 +1,157 @@
+# =============================================================================
+# Settings > Wi-Fi page (UI only). The real Wi-Fi work (scan list, connect,
+# status) is in core/device.yaml. Be careful: the panel needs this page to get
+# online if its Wi-Fi changes.
+# Scan list -> pick network -> type password (English / عربي / 1#) -> Connect.
+# =============================================================================
+esphome:
+  on_boot:
+    - priority: -100
+      then:
+        - lambda: |-
+            // Arabic keyboard layout as mode USER_1. "abc" = English, "1#" = numbers.
+            static const char *const ar_map[] = {
+              "ض","ص","ث","ق","ف","غ","ع","ه","خ","ح","ج", LV_SYMBOL_BACKSPACE, "\n",
+              "ش","س","ي","ب","ل","ا","ت","ن","م","ك","ط", LV_SYMBOL_OK, "\n",
+              "ذ","ئ","ء","ؤ","ر","ى","ة","و","ز","ظ","د", "\n",
+              "abc", "1#", LV_SYMBOL_LEFT, " ", LV_SYMBOL_RIGHT, LV_SYMBOL_KEYBOARD, ""
+            };
+            using C = lv_buttonmatrix_ctrl_t;
+            const C K = (C) 4;
+            const C BS = (C) (LV_BUTTONMATRIX_CTRL_CHECKED | 6);
+            const C SP = (C) (LV_BUTTONMATRIX_CTRL_CHECKED | LV_BUTTONMATRIX_CTRL_NO_REPEAT | LV_BUTTONMATRIX_CTRL_CLICK_TRIG);
+            static const C ar_ctrl[] = {
+              K,K,K,K,K,K,K,K,K,K,K, BS,
+              K,K,K,K,K,K,K,K,K,K,K, BS,
+              K,K,K,K,K,K,K,K,K,K,K,
+              (C)(SP | 3), (C)(SP | 3), (C)(LV_BUTTONMATRIX_CTRL_CHECKED | 2),
+              (C) 12, (C)(LV_BUTTONMATRIX_CTRL_CHECKED | 2), (C)(SP | 2)
+            };
+            lv_keyboard_set_map(id(wifi_kb)->obj, LV_KEYBOARD_MODE_USER_1, ar_map, ar_ctrl);
+
+lvgl:
+  pages:
+    - id: page_wifi
+      styles: st_page
+      scrollable: false
+      widgets:
+        - !include { file: _parts/app_header.yaml, vars: { title: "الواي فاي", back: page_settings } }
+        - label:
+            id: wifi_status
+            align: TOP_LEFT
+            x: 40
+            y: 84
+            text: "غير متصل"
+            text_color: c_muted
+        # ---- network picker (right) ----
+        - dropdown:
+            id: wifi_dd
+            align: TOP_RIGHT
+            x: -40
+            y: 160
+            width: 640
+            height: 72
+            options: ["جاري البحث..."]
+            text_font: f_body
+            text_color: c_text
+            bg_color: c_card
+            border_width: 0
+            radius: 18
+            dropdown_list:
+              text_font: f_body
+              max_height: 300
+              bg_color: c_card
+              text_color: c_text
+              border_width: 0
+              selected:
+                checked:
+                  bg_color: c_accent
+        - button:
+            align: TOP_RIGHT
+            x: -700
+            y: 160
+            width: 200
+            height: 72
+            on_click:
+              - lvgl.dropdown.update: { id: wifi_dd, options: ["جاري البحث..."] }
+              - script.execute: wifi_rescan
+            widgets:
+              - label: { align: CENTER, text: "بحث" }
+        # ---- password ----
+        - textarea:
+            id: wifi_pw
+            align: TOP_RIGHT
+            x: -40
+            y: 250
+            width: 640
+            height: 72
+            one_line: true
+            password_mode: true
+            placeholder_text: "Password"
+            max_length: 64
+            text_font: f_body
+            bg_color: c_card
+            border_width: 0
+            radius: 18
+        - button:
+            align: TOP_RIGHT
+            x: -700
+            y: 250
+            width: 90
+            height: 72
+            checkable: true
+            on_value:
+              - lambda: 'lv_textarea_set_password_mode(id(wifi_pw), !x);'
+            widgets:
+              - label: { align: CENTER, text: "\uF06E" }   # eye
+        - button:
+            align: TOP_RIGHT
+            x: -800
+            y: 250
+            width: 100
+            height: 72
+            on_click:
+              - lambda: |-
+                  auto kb = id(wifi_kb)->obj;
+                  lv_keyboard_set_mode(kb, lv_keyboard_get_mode(kb) == LV_KEYBOARD_MODE_USER_1
+                                           ? LV_KEYBOARD_MODE_TEXT_LOWER : LV_KEYBOARD_MODE_USER_1);
+            widgets:
+              - label: { align: CENTER, text: "ع/EN", base_dir: LTR }
+        # ---- connect (left) ----
+        - button:
+            align: TOP_LEFT
+            x: 40
+            y: 160
+            width: 300
+            height: 162
+            bg_color: c_accent
+            on_click:
+              - lvgl.label.update: { id: wifi_status, text: "جاري الاتصال..." }
+              - script.execute:
+                  id: wifi_connect
+                  ssid: !lambda |-
+                    char buf[64];
+                    lv_dropdown_get_selected_str(id(wifi_dd)->obj, buf, sizeof(buf));
+                    return std::string(buf);
+                  password: !lambda 'return std::string(lv_textarea_get_text(id(wifi_pw)));'
+            widgets:
+              - label: { align: CENTER, text: "اتصال", text_font: f_title }
+        # ---- on-screen keyboard (English / عربي / 1#) ----
+        - keyboard:
+            id: wifi_kb
+            textarea: wifi_pw
+            mode: TEXT_LOWER
+            align: BOTTOM_MID
+            width: 100%
+            height: 440
+            bg_color: c_bg
+            items:
+              text_font: f_body
+              bg_color: c_card
+              text_color: c_text
+              radius: 12
+              pressed:
+                bg_color: c_card2
+              checked:
+                bg_color: c_card2
+                text_color: c_text

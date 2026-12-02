@@ -5,9 +5,9 @@ wifi:
     ssid: "P4-Panel-Setup"
   reboot_timeout: 0s
   on_connect:
-    - lvgl.label.update: { id: sb_wifi, text: "\U000F05A9" }   # mdi:wifi
+    - script.execute: wifi_refresh_status
   on_disconnect:
-    - lvgl.label.update: { id: sb_wifi, text: "\U000F05AA" }   # mdi:wifi-off
+    - script.execute: wifi_refresh_status
 
 captive_portal:
 
@@ -28,10 +28,4 @@ http_request:
 time:
   - platform: sntp
     id: clock_time
-    timezone: ${timezone}
-    on_time:
-      - seconds: 0
-        then:
-          - script.execute: refresh_clock
-    on_time_sync:
-      - script.execute: refresh_clock
+    timezone: ${timezone}   # replaced at boot by the region chosen in Settings
