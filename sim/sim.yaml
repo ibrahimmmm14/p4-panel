@@ -77,6 +77,19 @@ script:
           id: pr_apply
           body: '{"data":{"timings":{"Fajr":"05:12","Sunrise":"06:33","Dhuhr":"11:51","Asr":"14:52","Maghrib":"17:09","Isha":"18:39"},"date":{"hijri":{"day":"11","month":{"ar":"جمادى الآخرة"},"year":"1448"}}}}'
       - script.execute: wifi_rescan
+      # Load the real data/panel.json (checks that it parses) — run from the repo root or sim/
+      - lambda: |-
+          std::string txt;
+          for (const char *path : {"data/panel.json", "../data/panel.json"}) {
+            FILE *f = fopen(path, "rb");
+            if (!f) continue;
+            char buf[4096]; size_t n;
+            while ((n = fread(buf, 1, sizeof(buf), f)) > 0) txt.append(buf, n);
+            fclose(f);
+            break;
+          }
+          ESP_LOGI("sim", "data/panel.json: %u bytes", (unsigned) txt.size());
+          if (!txt.empty()) id(data_apply)->execute(txt, false);
       - script.execute: { id: wifi_saved_add, ssid: "Home-WiFi", password: "x" }
       - script.execute: { id: wifi_saved_add, ssid: "بيت ماما", password: "x" }
       - lambda: |-

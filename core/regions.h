@@ -19,7 +19,7 @@ struct P4Region {
   bool egypt_dst;        // Egypt summer time (last Fri of Apr -> last Thu of Oct)
 };
 
-static const P4Region P4_REGIONS[] = {
+static const P4Region P4_REGIONS_BUILTIN[] = {
     {"الرياض", 24.71f, 46.68f, 4, 180, false},
     {"جدة", 21.49f, 39.19f, 4, 180, false},
     {"مكة المكرمة", 21.42f, 39.83f, 4, 180, false},
@@ -36,11 +36,28 @@ static const P4Region P4_REGIONS[] = {
     {"مسقط", 23.59f, 58.41f, 8, 240, false},
     {"عمّان", 31.95f, 35.93f, 23, 180, false},
 };
-static const size_t P4_REGION_COUNT = sizeof(P4_REGIONS) / sizeof(P4_REGIONS[0]);
 
+// ---- live lists ----------------------------------------------------------------
+// The tables in this file are the built-in defaults. data/panel.json in the repo can
+// replace them while the panel runs (no new firmware): see p4_data_* below and
+// script data_fetch in core/ui.yaml. Always read the lists through these functions.
+#include <vector>
+#include <deque>
+#include <iterator>
+#include <string>
+static inline const char *p4_keep(const std::string &s) {   // stable storage for strings from JSON
+  static std::deque<std::string> pool;
+  pool.push_back(s);
+  return pool.back().c_str();
+}
+static inline std::vector<P4Region> &p4_regions() {
+  static std::vector<P4Region> v(std::begin(P4_REGIONS_BUILTIN), std::end(P4_REGIONS_BUILTIN));
+  return v;
+}
 static inline const P4Region &p4_region(int idx) {
-  if (idx < 0 || (size_t) idx >= P4_REGION_COUNT) idx = 0;
-  return P4_REGIONS[idx];
+  auto &v = p4_regions();
+  if (idx < 0 || (size_t) idx >= v.size()) idx = 0;
+  return v[idx];
 }
 
 // ---- small helpers shared by all apps ----
@@ -70,12 +87,20 @@ struct P4Adhan {
   const char *name;
   const char *url;
 };
-static const P4Adhan P4_ADHANS[] = {
+static const P4Adhan P4_ADHANS_BUILTIN[] = {
     {"العفاسي", "https://raw.githubusercontent.com/Kiwifu/adhan-mp3/main/Mishary_Rashid_Alafasy_1_-_Kuwait_%28%D9%85%D8%B4%D8%A7%D8%B1%D9%8A_%D8%B1%D8%A7%D8%B4%D8%AF_%D8%A7%D9%84%D8%B9%D9%81%D8%A7%D8%B3%D9%8A_-_%D8%A7%D9%84%D9%83%D9%88%D9%8A%D8%AA%29.mp3"},
     {"عبد الباسط", "https://raw.githubusercontent.com/Kiwifu/adhan-mp3/main/Abdulbasit_Abdusamad_1_-_Egypt_%28%D8%B9%D8%A8%D8%AF_%D8%A7%D9%84%D8%A8%D8%A7%D8%B3%D8%B7_%D8%B9%D8%A8%D8%AF_%D8%A7%D9%84%D8%B5%D9%85%D8%AF_-_%D9%85%D8%B5%D8%B1%29.mp3"},
 };
-static const size_t P4_ADHAN_COUNT = sizeof(P4_ADHANS) / sizeof(P4_ADHANS[0]);
-static inline const P4Adhan &p4_adhan(int i) { return P4_ADHANS[(i < 0 || (size_t) i >= P4_ADHAN_COUNT) ? 0 : i]; }
+static const size_t P4_ADHAN_SLOTS = 2;   // voice buttons in the Prayer app
+static inline std::vector<P4Adhan> &p4_adhans() {
+  static std::vector<P4Adhan> v(std::begin(P4_ADHANS_BUILTIN), std::end(P4_ADHANS_BUILTIN));
+  return v;
+}
+static inline const P4Adhan &p4_adhan(int i) {
+  auto &v = p4_adhans();
+  if (i < 0 || (size_t) i >= v.size()) i = 0;
+  return v[i];
+}
 
 // ---- week days for alarms: bit d = P4_DAYS[d] (0 = Sunday, same as ESPHome day_of_week - 1) ----
 static const char *const P4_DAYS_SHORT[] = {"أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت"};
@@ -96,7 +121,7 @@ struct P4Theme {
   const char *name;
   uint32_t bg_top, bg_bottom, accent;
 };
-static const P4Theme P4_THEMES[] = {
+static const P4Theme P4_THEMES_BUILTIN[] = {
     {"ليلي", 0x0B0F17, 0x1A2540, 0x4F8CFF},
     {"أسود", 0x000000, 0x141414, 0xFFC24B},
     {"أحمر", 0x120304, 0x4A0B12, 0xE53E3E},
@@ -104,7 +129,16 @@ static const P4Theme P4_THEMES[] = {
     {"بنفسجي", 0x0F0A1A, 0x2E1A4F, 0xB794F4},
     {"رملي", 0x17120B, 0x3D2E1A, 0xF6AD55},
 };
-static const size_t P4_THEME_COUNT = sizeof(P4_THEMES) / sizeof(P4_THEMES[0]);
+static const size_t P4_THEME_SLOTS = 6;   // buttons in Settings > Screen
+static inline std::vector<P4Theme> &p4_themes() {
+  static std::vector<P4Theme> v(std::begin(P4_THEMES_BUILTIN), std::end(P4_THEMES_BUILTIN));
+  return v;
+}
+static inline const P4Theme &p4_theme(int i) {
+  auto &v = p4_themes();
+  if (i < 0 || (size_t) i >= v.size()) i = 0;
+  return v[i];
+}
 
 // ---- saved Wi-Fi networks (stored on the panel only, never in this repo) ----
 // One saved network = 98 chars: ssid in [0..32], password in [33..97] (plain type so

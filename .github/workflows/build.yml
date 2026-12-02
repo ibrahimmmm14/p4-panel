@@ -34,6 +34,17 @@ jobs:
           path: ~/.cache/esphome
           key: esphome-${{ env.ESPHOME_VERSION }}
 
+      # Keep the previous build: only files that changed are compiled again
+      # (LVGL, ESP-IDF and the drivers come back from the cache).
+      - name: Cache build output
+        uses: actions/cache@v4
+        with:
+          path: .esphome/build
+          key: build-${{ env.ESPHOME_VERSION }}-${{ github.ref_name }}-${{ github.sha }}
+          restore-keys: |
+            build-${{ env.ESPHOME_VERSION }}-${{ github.ref_name }}-
+            build-${{ env.ESPHOME_VERSION }}-main-
+
       - name: Install ESPHome
         run: pip install "esphome==${ESPHOME_VERSION}"
 

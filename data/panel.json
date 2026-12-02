@@ -1,0 +1,173 @@
+{
+ "_help": "Live data for the panel. Edit and push: the panel picks it up within ~3 minutes, no new firmware. regions: first = default city; method = aladhan method; utc_offset_min = minutes from UTC. themes: max 6, colours as hex RRGGBB. adhans: max 2 MP3 URLs.",
+ "regions": [
+  {
+   "name": "الرياض",
+   "lat": 24.71,
+   "lon": 46.68,
+   "method": 4,
+   "utc_offset_min": 180,
+   "egypt_dst": false
+  },
+  {
+   "name": "جدة",
+   "lat": 21.49,
+   "lon": 39.19,
+   "method": 4,
+   "utc_offset_min": 180,
+   "egypt_dst": false
+  },
+  {
+   "name": "مكة المكرمة",
+   "lat": 21.42,
+   "lon": 39.83,
+   "method": 4,
+   "utc_offset_min": 180,
+   "egypt_dst": false
+  },
+  {
+   "name": "المدينة المنورة",
+   "lat": 24.47,
+   "lon": 39.61,
+   "method": 4,
+   "utc_offset_min": 180,
+   "egypt_dst": false
+  },
+  {
+   "name": "الدمام",
+   "lat": 26.43,
+   "lon": 50.1,
+   "method": 4,
+   "utc_offset_min": 180,
+   "egypt_dst": false
+  },
+  {
+   "name": "أبها",
+   "lat": 18.22,
+   "lon": 42.51,
+   "method": 4,
+   "utc_offset_min": 180,
+   "egypt_dst": false
+  },
+  {
+   "name": "القاهرة",
+   "lat": 30.04,
+   "lon": 31.24,
+   "method": 5,
+   "utc_offset_min": 120,
+   "egypt_dst": true
+  },
+  {
+   "name": "الإسكندرية",
+   "lat": 31.2,
+   "lon": 29.92,
+   "method": 5,
+   "utc_offset_min": 120,
+   "egypt_dst": true
+  },
+  {
+   "name": "دبي",
+   "lat": 25.2,
+   "lon": 55.27,
+   "method": 16,
+   "utc_offset_min": 240,
+   "egypt_dst": false
+  },
+  {
+   "name": "أبوظبي",
+   "lat": 24.45,
+   "lon": 54.38,
+   "method": 16,
+   "utc_offset_min": 240,
+   "egypt_dst": false
+  },
+  {
+   "name": "الكويت",
+   "lat": 29.37,
+   "lon": 47.98,
+   "method": 9,
+   "utc_offset_min": 180,
+   "egypt_dst": false
+  },
+  {
+   "name": "الدوحة",
+   "lat": 25.29,
+   "lon": 51.53,
+   "method": 10,
+   "utc_offset_min": 180,
+   "egypt_dst": false
+  },
+  {
+   "name": "المنامة",
+   "lat": 26.23,
+   "lon": 50.59,
+   "method": 8,
+   "utc_offset_min": 180,
+   "egypt_dst": false
+  },
+  {
+   "name": "مسقط",
+   "lat": 23.59,
+   "lon": 58.41,
+   "method": 8,
+   "utc_offset_min": 240,
+   "egypt_dst": false
+  },
+  {
+   "name": "عمّان",
+   "lat": 31.95,
+   "lon": 35.93,
+   "method": 23,
+   "utc_offset_min": 180,
+   "egypt_dst": false
+  }
+ ],
+ "themes": [
+  {
+   "name": "ليلي",
+   "top": "0B0F17",
+   "bottom": "1A2540",
+   "accent": "4F8CFF"
+  },
+  {
+   "name": "أسود",
+   "top": "000000",
+   "bottom": "141414",
+   "accent": "FFC24B"
+  },
+  {
+   "name": "أحمر",
+   "top": "120304",
+   "bottom": "4A0B12",
+   "accent": "E53E3E"
+  },
+  {
+   "name": "زمردي",
+   "top": "04140F",
+   "bottom": "0E3B2E",
+   "accent": "48BB78"
+  },
+  {
+   "name": "بنفسجي",
+   "top": "0F0A1A",
+   "bottom": "2E1A4F",
+   "accent": "B794F4"
+  },
+  {
+   "name": "رملي",
+   "top": "17120B",
+   "bottom": "3D2E1A",
+   "accent": "F6AD55"
+  }
+ ],
+ "adhans": [
+  {
+   "name": "العفاسي",
+   "url": "https://raw.githubusercontent.com/Kiwifu/adhan-mp3/main/Mishary_Rashid_Alafasy_1_-_Kuwait_%28%D9%85%D8%B4%D8%A7%D8%B1%D9%8A_%D8%B1%D8%A7%D8%B4%D8%AF_%D8%A7%D9%84%D8%B9%D9%81%D8%A7%D8%B3%D9%8A_-_%D8%A7%D9%84%D9%83%D9%88%D9%8A%D8%AA%29.mp3"
+  },
+  {
+   "name": "عبد الباسط",
+   "url": "https://raw.githubusercontent.com/Kiwifu/adhan-mp3/main/Abdulbasit_Abdusamad_1_-_Egypt_%28%D8%B9%D8%A8%D8%AF_%D8%A7%D9%84%D8%A8%D8%A7%D8%B3%D8%B7_%D8%B9%D8%A8%D8%AF_%D8%A7%D9%84%D8%B5%D9%85%D8%AF_-_%D9%85%D8%B5%D8%B1%29.mp3"
+  }
+ ]
+}

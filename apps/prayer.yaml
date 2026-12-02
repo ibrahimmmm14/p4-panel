@@ -2,7 +2,7 @@
 # APP: Prayer times + Hijri date — aladhan.com (free, no key).
 # City + calculation method = Settings > Region (core/regions.h).
 # Adhan at prayer time (on/off + voice) = the panel on the left of the page;
-# sound = scripts adhan_play / adhan_stop (core/device.yaml), voices = P4_ADHANS (core/regions.h).
+# sound = scripts adhan_play / adhan_stop (core/device.yaml), voices = p4_adhans() (core/regions.h, data/panel.json).
 # =============================================================================
 globals:
   - { id: prayer_times, type: "std::array<std::string, 6>" }   # fajr, sunrise, dhuhr, asr, maghrib, isha ("HH:MM")
@@ -342,9 +342,15 @@ script:
           lv_obj_t *b[] = {id(adhan_v_0), id(adhan_v_1)};
           lv_obj_t *l[] = {id(adhan_v_0_lbl), id(adhan_v_1_lbl)};
           for (int i = 0; i < 2; i++) {
+            if ((size_t) i >= p4_adhans().size()) { lv_obj_add_flag(b[i], LV_OBJ_FLAG_HIDDEN); continue; }
+            lv_obj_clear_flag(b[i], LV_OBJ_FLAG_HIDDEN);
             lv_label_set_text(l[i], p4_adhan(i).name);
             if (i == id(adhan_voice)) lv_obj_add_state(b[i], LV_STATE_CHECKED); else lv_obj_clear_state(b[i], LV_STATE_CHECKED);
           }
+
+  - id: !extend ev_data
+    then:
+      - script.execute: adhan_refresh
 
   - id: !extend ev_region
     then:

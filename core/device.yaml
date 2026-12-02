@@ -112,7 +112,7 @@ script:
             lambda: 'return id(adhan_player)->state == media_player::MEDIA_PLAYER_STATE_IDLE;'
           then:
             - switch.turn_off: speaker_amp
-  # Adhan: streams one of the two recordings (P4_ADHANS in core/regions.h) from the internet.
+  # Adhan: streams one of the two recordings (p4_adhans() in core/regions.h / data/panel.json) from the internet.
   - id: adhan_play
     mode: restart
     parameters:

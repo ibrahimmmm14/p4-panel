@@ -17,6 +17,7 @@ No downloads, no cables, no Home Assistant needed.
 | `core/ui.yaml` | home screen, status bar, dock, styles, events | yes |
 | `core/theme.yaml` | colours, fonts (IBM Plex Sans Arabic), icons | yes |
 | `core/regions.h` | cities for Settings > Region (weather, prayer times, time zone) | yes |
+| `data/panel.json` | live lists: cities, colour themes, adhan voices. Panel applies it in ~3 min, **no new firmware** | **yes** |
 | `wallpapers/` | home wallpaper (`wallpaper1.jpg`, replace it to change the picture) | yes |
 | `sim/` | PC simulator: renders every screen to a picture | tool |
 | `panel.yaml` | entry point for the real panel | settings only |
