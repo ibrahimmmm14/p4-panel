@@ -28,3 +28,5 @@ packages:
   # ---- Everything below is the dashboard. Edit freely. ----
   dashboard: !include dashboard/pages.yaml
   data:      !include dashboard/data.yaml
+  # System Wi-Fi page — keep it AFTER the dashboard so page_home stays the first page.
+  wifi_ui:   !include core/wifi_ui.yaml

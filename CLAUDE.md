@@ -17,7 +17,7 @@ boots and then can't reach Wi-Fi is NOT. Be careful.
 - `panel.yaml` substitutions: `timezone`, `friendly_name`, `update_check_interval`.
 
 ## What you must NOT change unless explicitly asked
-- `hardware/` (display/touch/Wi-Fi pins), `core/network.yaml`, `core/updates.yaml`,
+- `hardware/` (display/touch/Wi-Fi pins), `core/network.yaml`, `core/updates.yaml`, `core/wifi_ui.yaml` (on-panel Wi-Fi page + keyboard),
   `components/`, `.github/workflows/`. These keep the panel online and updatable.
 - Never add Wi-Fi passwords, API keys or tokens: this repo is public.
 

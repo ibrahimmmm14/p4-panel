@@ -17,6 +17,7 @@ No downloads, no cables, no Home Assistant needed.
 | `dashboard/data.yaml` | internet data (weather, etc.) | **yes** |
 | `core/theme.yaml` | colours, fonts, icons | yes |
 | `core/network.yaml` | Wi-Fi hotspot setup, web page, time | rarely |
+| `core/wifi_ui.yaml` | on-panel Wi-Fi page: scan, password, Arabic/English keyboard | no |
 | `core/updates.yaml` | GitHub auto-update | no |
 | `hardware/` | display/touch/Wi-Fi for V1/V2/V3 boards | no |
 | `components/gsl3680` | touch driver (from kvj/esphome via espcontrol, ESPHome licence) | no |
@@ -29,7 +30,7 @@ No downloads, no cables, no Home Assistant needed.
 4. Flash the factory image once over USB (panel's USB1 port, CH340 driver):
    - easiest: open https://web.esphome.io in Chrome → Connect → Install → pick `p4-panel.factory.bin`
    - or `esptool --chip esp32p4 --port COMx write-flash 0x0 p4-panel.factory.bin`
-5. On first boot join the Wi-Fi hotspot **P4-Panel-Setup** from a phone and choose the home Wi-Fi.
+5. On first boot the Wi-Fi page opens on the panel: pick the network, type the password on the on-screen keyboard, press اتصال. (Backup: join the hotspot **P4-Panel-Setup** from a phone.)
 
 From then on every push to `main` reaches the panel automatically.
 

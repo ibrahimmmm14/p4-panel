@@ -17,6 +17,13 @@ font:
     size: 26
     bpp: 4
     glyphsets: [GF_Latin_Core, GF_Arabic_Core]
+    # LVGL symbols (keyboard keys, dropdown arrow, eye) so the Arabic font can draw them
+    extras:
+      - file: "https://raw.githubusercontent.com/lvgl/lvgl/v9.4.0/scripts/built_in_font/FontAwesome5-Solid+Brands+Regular.woff"
+        glyphs: [
+          "\uF00C", "\uF00D", "\uF053", "\uF054", "\uF55A", "\uF11C",
+          "\uF8A2", "\uF078", "\uF077", "\uF06E", "\uF070",
+        ]
   - file: "gfonts://Cairo@700"
     id: f_clock
     size: 120

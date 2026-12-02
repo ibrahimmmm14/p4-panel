@@ -104,6 +104,14 @@ lvgl:
                   widgets:
                     - label: { align: TOP_MID, y: 10, text: "\U000F082E", text_font: f_icons, text_color: c_accent }
                     - label: { align: BOTTOM_MID, y: -5, text: "ملاحظات" }
+              # ---- app tile: Wi-Fi (system page in core/wifi_ui.yaml) ----
+              - button:
+                  width: 250
+                  height: 180
+                  on_click: { lvgl.page.show: { id: page_wifi, animation: MOVE_LEFT } }
+                  widgets:
+                    - label: { align: TOP_MID, y: 10, text: "\U000F05A9", text_font: f_icons, text_color: c_accent }
+                    - label: { align: BOTTOM_MID, y: -5, text: "الواي فاي" }
               # ---- app tile: Settings ----
               - button:
                   width: 250
