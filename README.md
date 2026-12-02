@@ -20,6 +20,7 @@ No downloads, no cables, no Home Assistant needed.
 | `core/wifi_ui.yaml` | on-panel Wi-Fi page: scan, password, Arabic/English keyboard | no |
 | `core/updates.yaml` | GitHub auto-update | no |
 | `hardware/` | display/touch/Wi-Fi for V1/V2/V3 boards | no |
+| `docs/HARDWARE.md` | full hardware reference: specs, pin map, variants, flashing, schematics | reference |
 | `components/gsl3680` | touch driver (from kvj/esphome via espcontrol, ESPHome licence) | no |
 
 ## One-time setup
