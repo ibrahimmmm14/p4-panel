@@ -1,0 +1,41 @@
+# =============================================================================
+# APP: Notes — edit the text below (substitutions) and push.
+# =============================================================================
+substitutions:
+  note_of_the_day: "اشتري عيش · كلم ماما"
+  notes: "• اشتري عيش\n• كلم ماما\n• ادفع فاتورة النت"
+
+lvgl:
+  pages:
+    - id: !extend page_home
+      widgets:
+        - obj:
+            id: !extend home_widgets
+            widgets:
+              - !include { file: _parts/card.yaml, vars: { key: note, page: page_notes, icon: "\U000F11D7", color: c_purple, title: "ملاحظة اليوم", sub: "${note_of_the_day}" } }
+        - obj:
+            id: !extend dock
+            widgets:
+              - !include { file: _parts/dock_item.yaml, vars: { page: page_notes, icon: "\U000F082E", color: c_purple, name: "ملاحظات" } }
+
+    - id: page_notes
+      styles: st_page
+      scrollable: false
+      widgets:
+        - !include { file: _parts/app_header.yaml, vars: { title: "ملاحظات", back: page_home } }
+        - obj:
+            align: TOP_MID
+            y: 170
+            width: 1160
+            height: 580
+            radius: 28
+            bg_color: c_glass
+            bg_opa: 7%
+            pad_all: 36
+            widgets:
+              - label:
+                  width: 100%
+                  long_mode: WRAP
+                  text_align: RIGHT
+                  text_font: f_title
+                  text: "${notes}"

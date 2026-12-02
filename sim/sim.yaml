@@ -1,0 +1,87 @@
+# =============================================================================
+# SIMULATOR — renders the real UI (core/ + apps/) on a PC, takes a screenshot of
+# every page and exits. Used by .github/workflows/preview.yml and by anyone who
+# wants to SEE a change before it reaches the panel:
+#   sudo apt install libsdl2-dev ninja-build && pip install esphome==2026.11.1
+#   esphome compile sim/sim.yaml && SDL_VIDEODRIVER=dummy sim/.esphome/build/p4-sim/.pioenvs/p4-sim/program
+#   -> PNG/BMP screenshots in sim/.esphome/snapshots/p4-sim/
+# Sample weather/prayer data is injected so screens look filled.
+# =============================================================================
+substitutions:
+  firmware_version: "sim"
+  timezone: "Asia/Riyadh"
+
+esphome:
+  name: p4-sim
+  libraries:
+    # The PlatformIO registry is not always reachable; fetch LVGL from GitHub instead.
+    - "lvgl/lvgl=https://github.com/lvgl/lvgl.git#v9.6.0"
+    - "bblanchon/ArduinoJson=https://github.com/bblanchon/ArduinoJson.git#v7.4.3"
+  on_boot:
+    - priority: -1000
+      then:
+        - delay: 1500ms
+        - script.execute: sim_fake_data
+        - delay: 500ms
+        - script.execute: sim_screenshots
+
+host:
+logger:
+  level: INFO
+
+display:
+  - platform: sdl
+    id: screen
+    headless: true
+    dimensions: { width: 1280, height: 800 }
+    auto_clear_enabled: false
+    update_interval: never
+
+time:
+  - platform: host
+    id: clock_time
+    timezone: ${timezone}
+
+http_request:
+  verify_ssl: false
+
+packages:
+  theme: !include ../core/theme.yaml
+  ui:    !include ../core/ui.yaml
+  stubs: !include stubs.yaml
+  apps:  !include ../apps/index.yaml
+
+script:
+  - id: sim_fake_data
+    then:
+      - lvgl.label.update: { id: sb_battery, text: "\U000F0080" }
+      - lvgl.label.update: { id: sb_battery_pct, text: "76%" }
+      - lvgl.label.update: { id: sb_wifi, text: "\U000F05A9" }
+      - script.execute:
+          id: wx_apply
+          body: '{"current":{"temperature_2m":24.6,"weather_code":1,"is_day":1},"daily":{"temperature_2m_max":[27.1],"temperature_2m_min":[14.8]}}'
+      - script.execute:
+          id: pr_apply
+          body: '{"data":{"timings":{"Fajr":"05:12","Sunrise":"06:33","Dhuhr":"11:51","Asr":"14:52","Maghrib":"17:09","Isha":"18:39"},"date":{"hijri":{"day":"11","month":{"ar":"جمادى الآخرة"},"year":"1448"}}}}'
+      - script.execute: wifi_rescan
+
+  # Show every page (in config order) and save a picture of each.
+  - id: sim_screenshots
+    then:
+      - repeat:
+          count: 12
+          then:
+            - lambda: 'id(lvgl_comp)->show_page(iteration, LV_SCREEN_LOAD_ANIM_NONE, 0);'
+            - delay: 700ms
+            - snapshot.take:
+                id: screen
+                filename: !lambda 'return str_sprintf("page_%02d", (int) iteration);'
+      # Extra states: Arabic keyboard on the Wi-Fi page, open dropdown
+      - lvgl.page.show: page_wifi
+      - lambda: 'lv_keyboard_set_mode(id(wifi_kb)->obj, LV_KEYBOARD_MODE_USER_1);'
+      - delay: 500ms
+      - snapshot.take: { id: screen, filename: "wifi_arabic_keyboard" }
+      - lambda: 'lv_dropdown_open(id(wifi_dd)->obj);'
+      - delay: 500ms
+      - snapshot.take: { id: screen, filename: "wifi_dropdown_open" }
+      - lambda: 'exit(0);'

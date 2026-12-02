@@ -1,0 +1,19 @@
+# Fake versions of the device-only scripts in core/device.yaml, for the simulator.
+script:
+  - id: wifi_connect
+    parameters:
+      ssid: std::string
+      password: std::string
+    then:
+      - logger.log: { format: "SIM wifi_connect %s", args: ['ssid.c_str()'] }
+  - id: wifi_rescan
+    then:
+      - lambda: 'lv_dropdown_set_options(id(wifi_dd)->obj, "Home-WiFi\nMy Network 5G\nجاري");'
+  - id: set_brightness
+    parameters:
+      level: int
+    then:
+      - logger.log: { format: "SIM brightness %d", args: ['level'] }
+  - id: check_updates
+    then:
+      - lvgl.label.update: { id: upd_status, text: "انت على آخر نسخة" }

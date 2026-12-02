@@ -1,0 +1,168 @@
+# =============================================================================
+# APP: Weather — open-meteo.com (free, no key). City = Settings > Region.
+# =============================================================================
+lvgl:
+  pages:
+    - id: !extend page_home
+      widgets:
+        - obj:
+            id: !extend home_widgets
+            widgets:
+              - !include { file: _parts/card.yaml, vars: { key: wx, page: page_weather, icon: "\U000F0599", color: c_sun, title: "--°", sub: "جاري تحميل الطقس..." } }
+        - obj:
+            id: !extend dock
+            widgets:
+              - !include { file: _parts/dock_item.yaml, vars: { page: page_weather, icon: "\U000F0599", color: c_orange, name: "الطقس" } }
+
+    - id: page_weather
+      styles: st_page
+      scrollable: false
+      widgets:
+        - !include { file: _parts/app_header.yaml, vars: { title: "الطقس", back: page_home } }
+        - obj:
+            align: TOP_MID
+            y: 160
+            width: 1160
+            height: 470
+            radius: 32
+            bg_color: c_glass
+            bg_opa: 7%
+            scrollable: false
+            layout:
+              type: FLEX
+              flex_flow: COLUMN
+              flex_align_main: CENTER
+              flex_align_cross: CENTER
+              flex_align_track: CENTER
+              pad_row: 6
+            widgets:
+              - label: { id: wx_page_city, text: "", text_font: f_body, text_color: c_muted }
+              - obj:
+                  width: SIZE_CONTENT
+                  height: SIZE_CONTENT
+                  styles: st_transparent
+                  scrollable: false
+                  layout:
+                    type: FLEX
+                    flex_flow: ROW
+                    flex_align_cross: CENTER
+                    pad_column: 30
+                  widgets:
+                    - label: { id: wx_page_temp, text: "--°", text_font: f_clock }
+                    - label: { id: wx_page_icon, text: "\U000F0599", text_font: f_icons, text_color: c_sun }
+              - label: { id: wx_page_desc, text: "", text_font: f_title }
+              - obj:
+                  width: SIZE_CONTENT
+                  height: SIZE_CONTENT
+                  styles: st_transparent
+                  scrollable: false
+                  layout:
+                    type: FLEX
+                    flex_flow: ROW_REVERSE
+                    pad_column: 20
+                  widgets:
+                    - obj:
+                        width: 260
+                        height: 70
+                        radius: 35
+                        bg_color: c_orange
+                        bg_opa: 20%
+                        scrollable: false
+                        widgets:
+                          - label: { id: wx_page_max, align: CENTER, text: "العظمى --°", text_font: f_body }
+                    - obj:
+                        width: 260
+                        height: 70
+                        radius: 35
+                        bg_color: c_accent
+                        bg_opa: 20%
+                        scrollable: false
+                        widgets:
+                          - label: { id: wx_page_min, align: CENTER, text: "الصغرى --°", text_font: f_body }
+              - label: { id: wx_page_updated, text: "", text_font: f_small, text_color: c_muted }
+        - button:
+            align: BOTTOM_MID
+            y: -40
+            width: 280
+            height: 80
+            bg_color: c_glass
+            bg_opa: 10%
+            on_click:
+              - script.execute: wx_fetch
+            widgets:
+              - label: { align: CENTER, text: "تحديث" }
+
+script:
+  # Download the weather for the chosen region
+  - id: wx_fetch
+    then:
+      - if:
+          condition:
+            lambda: 'return network::is_connected();'
+          then:
+            - http_request.get:
+                url: !lambda |-
+                  const P4Region &r = p4_region((int) id(region_sel).state);
+                  return str_sprintf("https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f"
+                                     "&current=temperature_2m,weather_code,is_day"
+                                     "&daily=temperature_2m_max,temperature_2m_min&forecast_days=1&timezone=auto",
+                                     r.lat, r.lon);
+                capture_response: true
+                max_response_buffer_size: 4096
+                on_response:
+                  then:
+                    - if:
+                        condition:
+                          lambda: 'return response->status_code == 200;'
+                        then:
+                          - script.execute: { id: wx_apply, body: !lambda 'return body;' }
+
+  # Parse open-meteo JSON and fill the widget + page
+  - id: wx_apply
+    parameters:
+      body: std::string
+    then:
+      - lambda: |-
+          float temp = NAN, tmax = NAN, tmin = NAN; int code = -1; bool day = true;
+          bool ok = json::parse_json(body, [&](JsonObject root) -> bool {
+            temp = root["current"]["temperature_2m"] | NAN;
+            code = root["current"]["weather_code"] | -1;
+            day = (root["current"]["is_day"] | 1) == 1;
+            tmax = root["daily"]["temperature_2m_max"][0] | NAN;
+            tmin = root["daily"]["temperature_2m_min"][0] | NAN;
+            return true;
+          });
+          if (!ok || isnan(temp)) return;
+          const char *desc; const char *icon;
+          if (code == 0)        { desc = day ? "مشمس" : "صافي"; icon = day ? "\U000F0599" : "\U000F0594"; }
+          else if (code <= 2)   { desc = "غائم جزئياً"; icon = "\U000F0595"; }
+          else if (code == 3)   { desc = "غائم";        icon = "\U000F0590"; }
+          else if (code <= 48)  { desc = "ضباب";        icon = "\U000F0591"; }
+          else if (code <= 67 || (code >= 80 && code <= 82)) { desc = "ممطر"; icon = "\U000F0597"; }
+          else if (code <= 77 || code == 85 || code == 86)   { desc = "ثلج";  icon = "\U000F0598"; }
+          else                  { desc = "عواصف رعدية"; icon = "\U000F0593"; }
+          const P4Region &r = p4_region((int) id(region_sel).state);
+          lv_label_set_text(id(wx_title), str_sprintf("%s  %.0f°", desc, temp).c_str());
+          lv_label_set_text(id(wx_sub), str_sprintf("%s   العظمى %.0f°   الصغرى %.0f°", r.name, tmax, tmin).c_str());
+          lv_label_set_text(id(wx_icon), icon);
+          lv_label_set_text(id(wx_page_icon), icon);
+          lv_label_set_text(id(wx_page_city), r.name);
+          lv_label_set_text(id(wx_page_temp), str_sprintf("%.0f°", temp).c_str());
+          lv_label_set_text(id(wx_page_desc), desc);
+          lv_label_set_text(id(wx_page_max), str_sprintf("العظمى %.0f°", tmax).c_str());
+          lv_label_set_text(id(wx_page_min), str_sprintf("الصغرى %.0f°", tmin).c_str());
+          auto t = id(clock_time).now();
+          if (t.is_valid())
+            lv_label_set_text(id(wx_page_updated),
+                              ("آخر تحديث " + p4_hm(t.hour, t.minute, id(clock_24h).state)).c_str());
+
+  - id: !extend ev_region
+    then:
+      - lvgl.label.update: { id: wx_sub, text: "جاري تحميل الطقس..." }
+      - script.execute: wx_fetch
+
+interval:
+  - interval: 15min
+    startup_delay: 15s
+    then:
+      - script.execute: wx_fetch

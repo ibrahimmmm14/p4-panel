@@ -1,0 +1,11 @@
+# =============================================================================
+# APPS — the order here is the order on the home screen and in the dock
+# (right to left). To add an app: copy apps/_template.yaml to apps/<name>.yaml,
+# edit it, and add one line below. To remove an app: delete its line.
+# =============================================================================
+packages:
+  clock:    !include clock.yaml
+  weather:  !include weather.yaml
+  prayer:   !include prayer.yaml
+  notes:    !include notes.yaml
+  settings: !include settings.yaml   # system app (Wi-Fi, time, region, screen, updates) — keep it

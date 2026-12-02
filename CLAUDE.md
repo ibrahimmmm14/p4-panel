@@ -1,36 +1,66 @@
 # Instructions for Claude (or any AI) editing this repo
 
 This repo IS the software of a physical 10.1" touch panel (Guition JC8012P4A1, ESP32-P4,
-1280x800 landscape). Every push to `main` is built by GitHub Actions and the panel installs
-it over Wi-Fi by itself within ~5 minutes of the build finishing (it reboots once).
+1280x800 landscape, Arabic UI). Every push to `main` is built by GitHub Actions and the panel
+installs it over Wi-Fi by itself within ~5 minutes of the build finishing (it reboots once).
 Nobody can plug in a USB cable, so a broken build is harmless but a firmware that
 boots and then can't reach Wi-Fi is NOT. Be careful.
 
+## How the UI is organised: apps
+The panel works like a small OS. Every feature is an **app** = one file in `apps/`:
+1. a **widget card** on the home screen (tap -> opens the app),
+2. an **icon in the bottom dock** (tap -> opens the app),
+3. its own **page** with a back button (top right) that returns to the home screen.
+
+`apps/index.yaml` lists the apps; its order = order on the home screen and dock (right to left).
+**To add a feature, add an app**: copy `apps/_template.yaml` to `apps/<name>.yaml`, edit, and add one
+line to `apps/index.yaml`. Do not put app code anywhere else.
+
+Shared pieces apps use:
+- `_parts/card.yaml`, `_parts/dock_item.yaml`, `_parts/app_header.yaml` — the standard widget, dock icon, page header.
+- Events (extend them with `script: - id: !extend ev_minute`): `ev_minute` (every minute + when time/region/12-24h
+  changes), `ev_region` (owner picked another city -> refetch your data).
+- Settings: `id(region_sel).state` (index into `core/regions.h`; use `p4_region(...)` for name/lat/lon/prayer method),
+  `id(clock_24h).state`. Helpers in `core/regions.h`: `p4_hm(h, m, h24)`, `P4_DAYS`, `P4_MONTHS`.
+- The Settings app (`apps/settings.yaml`, `apps/settings_wifi.yaml`) holds Wi-Fi, clock, region, screen
+  brightness, updates. Keep it.
+
+## Arabic text — read before writing labels
+- Fonts `f_title` / `f_card_title` / `f_body` / `f_small` (IBM Plex Sans Arabic) contain the Arabic
+  presentation forms LVGL needs. Do NOT switch to a font without them (Cairo, Tajawal, Almarai... show boxes).
+- Mixing Arabic and numbers in one label: put the Arabic first ("العظمى 27°", "العصر 2:52"). A label that
+  starts with a number followed by Arabic is fine too ("11 جمادى"). Labels are `base_dir: AUTO`.
+- Don't set `base_dir: RTL` on containers whose children use `align:` + `x:` (RTL mirrors them).
+
+## See your change before it ships (simulator)
+`sim/sim.yaml` builds the same UI for a PC and saves a screenshot of every page:
+```
+sudo apt install libsdl2-dev ninja-build && pip install esphome==2026.11.1 pillow
+esphome compile sim/sim.yaml
+SDL_VIDEODRIVER=dummy sim/.esphome/build/p4-sim/.pioenvs/p4-sim/program
+# -> sim/.esphome/snapshots/p4-sim/page_XX.bmp (+ wifi_*.bmp)
+```
+LOOK at the screenshots (overlaps, cut text, boxes instead of letters) before pushing. The
+"Preview screenshots" GitHub action does the same on every push (artifact "screenshots").
+If you add a device-only script (hardware action), add a fake with the same name to `sim/stubs.yaml`.
+
 ## What you may change freely
-- `dashboard/pages.yaml` — every screen, tile, label, colour, layout (ESPHome LVGL syntax:
-  https://esphome.io/components/lvgl/). Keep `page_home` as the first page and keep `page_updating`.
-- `dashboard/data.yaml` — scripts/intervals that fetch internet data with `http_request`
-  and push it into labels.
-- `core/theme.yaml` — colours and fonts. Any new icon must be added to the `glyphs` list
-  of the icon font (Material Design Icons code points, e.g. "\U000F0599").
-  Any new Arabic/English text works with `f_body` / `f_title`.
-- `panel.yaml` substitutions: `timezone`, `friendly_name`, `update_check_interval`.
+- `apps/` — every app, widget, page, colour, layout (ESPHome LVGL: https://esphome.io/components/lvgl/).
+- `core/theme.yaml` — colours, fonts, icons (new icon = add its code point to `&mdi_glyphs`).
+- `core/regions.h` — the list of cities in Settings > Region.
+- `core/ui.yaml` — home layout, status bar, styles (keep `page_home` first and `page_updating`).
+- `panel.yaml` substitutions: `friendly_name`, `update_check_interval`.
 
 ## What you must NOT change unless explicitly asked
-- `hardware/` (display/touch/Wi-Fi pins), `core/network.yaml`, `core/updates.yaml`, `core/wifi_ui.yaml` (on-panel Wi-Fi page + keyboard),
+- `hardware/`, `core/network.yaml`, `core/updates.yaml`, `core/device.yaml`, `apps/settings_wifi.yaml`,
   `components/`, `.github/workflows/`. These keep the panel online and updatable.
 - Never add Wi-Fi passwords, API keys or tokens: this repo is public.
 
 ## Workflow
-1. Edit, then validate locally if you can: `pip install esphome==2026.11.1 && esphome config panel.yaml`.
-2. Push to `main`. Watch the "Build & publish firmware" action. If it fails, fix and push again —
-   the panel keeps running the last good version.
-3. The panel shows "جاري التحديث من GitHub..." with a progress bar, reboots, done.
+1. Edit. Validate: `esphome config panel.yaml` and run the simulator (above) and look at the screens.
+2. Push to `main` (or open a PR first: PRs are compiled for the panel but not published).
+   Watch "Build & publish firmware". If it fails, fix and push again — the panel keeps the last good version.
+3. The panel shows "جاري التحديث..." with a progress bar, reboots, done.
 
 ## Hardware
-See `docs/HARDWARE.md` (specs, pin map, battery/mic/speaker/camera, V1/V2/V3 variants, flashing) and `docs/hardware/` (schematics, drawings).
-
-## Screen map
-- Layout: "smart display" (Nest Hub style), Arabic/RTL. Top 56px status bar on every page (`top_layer`).
-- Home: giant clock + Gregorian/Hijri date on the right, 3 info cards on the left (weather, next prayer, note), app dock at the bottom (6 colored icons). City, notes, prayer method = substitutions in `dashboard/data.yaml`.
-- Each app page has a back button at top-left (x 24, y 70) and a centered title. Pages use style `st_page` (gradient background).
+See `docs/HARDWARE.md` (specs, pin map, battery/mic/speaker/camera, V1/V2/V3 variants, flashing) and `docs/hardware/`.

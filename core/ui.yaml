@@ -1,0 +1,241 @@
+# =============================================================================
+# UI FRAMEWORK — the "OS" every app plugs into. Shared by the real panel and the
+# simulator (sim/). Apps live in apps/ and are listed in apps/index.yaml.
+#
+# Screen: 1280 x 800 landscape, Arabic (right-to-left).
+#   * status bar (top 56px, every page): time on the right, Wi-Fi + battery on the left
+#   * page_home: clock + app widgets (container `home_widgets`) and the app dock (`dock`)
+#   * every app page: back button (top right) -> home, title centered
+#
+# Events apps can hook into (with `script: - id: !extend ev_minute ...`):
+#   ev_minute   every minute, and whenever time / region / 12-24h changes
+#   ev_region   the owner picked another city (refetch weather, prayer, ...)
+#
+# Shared settings (saved on the panel, survive updates):
+#   id(region_sel).state   index into P4_REGIONS (core/regions.h). p4_region(...) gives lat/lon/...
+#   id(clock_24h).state    true = 24-hour clock
+# =============================================================================
+esphome:
+  includes:
+    - regions.h          # = core/regions.h (paths are relative to this file)
+  on_boot:
+    - priority: 800
+      then:
+        - lambda: |-
+            // Bidi: LVGL treats ':' '%' '/' '-' '.' as direction-neutral, which flips "2:52" to "52:2"
+            // inside Arabic text. Keep them attached to the numbers instead.
+            lv_bidi_set_custom_neutrals_static(" \t\n\r,;'\"`!?\\=()[]{}<>@#&$|");
+    - priority: -10
+      then:
+        - script.execute: apply_region
+
+globals:
+  - id: hijri_text          # filled by the prayer app, shown by the clock app
+    type: std::string
+
+number:
+  - platform: template
+    id: region_sel
+    name: "Region"
+    internal: true
+    min_value: 0
+    max_value: 99
+    step: 1
+    optimistic: true
+    restore_value: true
+    initial_value: 0          # 0 = first city in core/regions.h (الرياض)
+    on_value:
+      - script.execute: apply_region
+      - script.execute: ev_region
+
+switch:
+  - platform: template
+    id: clock_24h
+    name: "24-hour clock"
+    internal: true
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_OFF
+    on_turn_on:
+      - script.execute: ev_minute
+    on_turn_off:
+      - script.execute: ev_minute
+
+script:
+  # Set the clock's time zone from the chosen region.
+  - id: apply_region
+    then:
+      - lambda: |-
+          const P4Region &r = p4_region((int) id(region_sel).state);
+          esphome::time::ParsedTimezone tz{};
+          tz.std_offset_seconds = -r.utc_offset_min * 60;     // POSIX: positive = west of UTC
+          tz.dst_offset_seconds = tz.std_offset_seconds;
+          if (r.egypt_dst) {                                   // EET-2EEST,M4.5.5/0,M10.5.4/24
+            tz.dst_offset_seconds = tz.std_offset_seconds - 3600;
+            tz.dst_start.type = esphome::time::DSTRuleType::MONTH_WEEK_DAY;
+            tz.dst_start.month = 4; tz.dst_start.week = 5; tz.dst_start.day_of_week = 5; tz.dst_start.time_seconds = 0;
+            tz.dst_end.type = esphome::time::DSTRuleType::MONTH_WEEK_DAY;
+            tz.dst_end.month = 10; tz.dst_end.week = 5; tz.dst_end.day_of_week = 4; tz.dst_end.time_seconds = 24 * 3600;
+          }
+          esphome::time::set_global_tz(tz);
+      - script.execute: ev_minute
+
+  # ---- events (apps extend these) ----
+  - id: ev_minute
+    then:
+      - lambda: |-
+          auto t = id(clock_time).now();
+          if (!t.is_valid()) return;
+          lv_label_set_text(id(sb_time), p4_hm(t.hour, t.minute, id(clock_24h).state).c_str());
+  - id: ev_region
+    then:
+      - logger.log: "Region changed"
+
+time:
+  - id: !extend clock_time
+    on_time:
+      - seconds: 0
+        then:
+          - script.execute: ev_minute
+    on_time_sync:
+      - script.execute: ev_minute
+
+lvgl:
+  id: lvgl_comp
+  displays: screen
+  buffer_size: 25%
+  default_font: f_body
+  style_definitions:
+    - id: st_page
+      bg_color: c_bg
+      bg_grad_color: c_bg2
+      bg_grad_dir: VER
+      bg_main_stop: 60
+      bg_grad_stop: 255
+    - id: st_card                 # home-screen widget card
+      bg_color: c_glass
+      bg_opa: 7%
+      radius: 28
+      border_width: 0
+      shadow_width: 0
+      pad_all: 0
+    - id: st_row                  # list row (settings)
+      bg_color: c_glass
+      bg_opa: 7%
+      radius: 20
+      border_width: 0
+      shadow_width: 0
+    - id: st_transparent
+      bg_opa: TRANSP
+      border_width: 0
+      pad_all: 0
+      radius: 0
+  theme:
+    label:
+      text_color: c_text
+      base_dir: AUTO           # RTL when the text has Arabic, LTR for plain numbers
+    button:
+      bg_color: c_card
+      radius: 22
+      border_width: 0
+      shadow_width: 0
+      pressed:
+        bg_color: c_card2
+    obj:
+      border_width: 0
+    switch:
+      bg_color: c_card2
+      indicator:
+        checked:
+          bg_color: c_accent
+
+  # -------- status bar (every page) --------
+  top_layer:
+    widgets:
+      - obj:
+          id: status_bar
+          align: TOP_MID
+          width: 100%
+          height: 56
+          styles: st_transparent
+          pad_left: 28
+          pad_right: 28
+          scrollable: false
+          widgets:
+            - label: { id: sb_wifi, align: LEFT_MID, text: "\U000F05AA", text_font: f_icons_small, text_color: c_muted }
+            - label: { id: sb_battery, align: LEFT_MID, x: 48, text: "", text_font: f_icons_small, text_color: c_muted }
+            - label: { id: sb_battery_pct, align: LEFT_MID, x: 82, text: "", text_font: f_small, text_color: c_muted }
+            - label: { id: sb_time, align: RIGHT_MID, text: "", text_font: f_body, text_color: c_text }
+
+  pages:
+    # ======================= HOME (must stay the first page) =======================
+    - id: page_home
+      styles: st_page
+      scrollable: false
+      widgets:
+        # App widgets, right to left, top to bottom. Each app adds its card here.
+        # More widgets than fit -> swipe sideways.
+        - obj:
+            id: home_widgets
+            x: 0
+            y: 60
+            width: 1280
+            height: 568
+            styles: st_transparent
+            pad_left: 32
+            pad_right: 32
+            pad_top: 10
+            base_dir: RTL
+            scrollbar_mode: "OFF"
+            scroll_dir: HOR
+            layout:
+              pad_row: 18
+              pad_column: 18
+              type: FLEX
+              flex_flow: COLUMN_WRAP
+              flex_align_main: START
+              flex_align_cross: START
+              flex_align_track: START
+        # App dock. Each app adds its icon here.
+        - obj:
+            id: dock
+            align: BOTTOM_MID
+            y: -16
+            width: SIZE_CONTENT
+            height: 140
+            radius: 36
+            bg_color: c_glass
+            bg_opa: 8%
+            pad_left: 20
+            pad_right: 20
+            pad_top: 10
+            pad_bottom: 6
+            base_dir: RTL
+            scrollable: false
+            layout:
+              pad_column: 12
+              type: FLEX
+              flex_flow: ROW
+              flex_align_main: CENTER
+              flex_align_cross: CENTER
+              flex_align_track: CENTER
+
+    # ======================= SYSTEM: UPDATING (do not remove) =======================
+    - id: page_updating
+      skip: true
+      styles: st_page
+      widgets:
+        - label: { align: CENTER, y: -150, text: "\U000F06B0", text_font: f_icons, text_color: c_accent }
+        - label: { id: update_text, align: CENTER, y: -60, text: "جاري التحديث...", text_font: f_title }
+        - label: { align: CENTER, y: 0, text: "لا تفصل الشاشة، هتعيد التشغيل لوحدها", text_color: c_muted }
+        - bar:
+            id: update_bar
+            align: CENTER
+            y: 80
+            width: 700
+            height: 24
+            min_value: 0
+            max_value: 100
+            value: 0
+            bg_color: c_card2
+            indicator:
+              bg_color: c_accent

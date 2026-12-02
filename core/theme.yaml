@@ -1,57 +1,60 @@
-# Fonts & colours used by the dashboard. Change colours freely.
-# Arabic needs a font that contains Arabic glyphs (Cairo) plus LVGL's
-# bidi + Arabic shaping (enabled via build flags below).
+# =============================================================================
+# THEME — fonts & colours. Change colours freely.
+# Arabic: LVGL shapes Arabic text into "presentation form" code points
+# (U+FB50-FEFF). The font MUST contain them or letters show as boxes —
+# that's why every text font lists them below. IBM Plex Sans Arabic has them
+# (Cairo does NOT). Any new Arabic/English text works with f_title/f_body/
+# f_card_title/f_small. New icons: add the code point to &mdi_glyphs.
+# =============================================================================
 esphome:
   build_flags:
     - "-DLV_USE_BIDI=1"
     - "-DLV_USE_ARABIC_PERSIAN_CHARS=1"
 
 font:
-  - file: "gfonts://Cairo@700"
+  - file: "gfonts://IBM Plex Sans Arabic@700"
     id: f_title
-    size: 40
+    size: 38
     bpp: 4
-    glyphsets: [GF_Latin_Core, GF_Arabic_Core]
-    # Arabic presentation forms: LVGL shapes Arabic into these code points; without them letters render as boxes
-    glyphs: ["\uFB51\uFB57\uFB58\uFB59\uFB67\uFB68\uFB69\uFB6B\uFB6C\uFB6D\uFB7B\uFB7C\uFB7D\uFB89\uFB8B\uFB8D\uFB8F\uFB90\uFB91\uFB93\uFB94\uFB95\uFB9F\uFBA7\uFBA8\uFBA9\uFBAB\uFBAC\uFBAD\uFBAF\uFBB1\uFBB2\uFBB3\uFBB4\uFBB5\uFBB6\uFBB7\uFBB8\uFBB9\uFBBD\uFBBE\uFBE8\uFBE9\uFBFD\uFBFE\uFBFF\uFC43\uFC44\uFC64\uFC65\uFC67\uFC68\uFC69\uFC6A\uFC6B\uFC6D\uFC6E\uFC6F\uFC70\uFC71\uFC73\uFC74\uFC75\uFC76\uFC77\uFC79\uFC7A\uFC7B\uFC86\uFC87\uFC8A\uFC8B\uFC8D\uFC8E\uFC8F\uFC91\uFC92\uFC94\uFC96\uFCFB\uFCFC\uFCFD\uFCFE\uFD05\uFD06\uFD07\uFD08\uFD0D\uFD0E\uFD0F\uFD10\uFD17\uFD18\uFD19\uFD1A\uFD21\uFD22\uFD23\uFD24\uFD29\uFD2A\uFD2B\uFD2C\uFD3E\uFD3F\uFDF2\uFE82\uFE84\uFE86\uFE88\uFE8A\uFE8B\uFE8C\uFE8E\uFE90\uFE91\uFE92\uFE94\uFE96\uFE97\uFE98\uFE9A\uFE9B\uFE9C\uFE9E\uFE9F\uFEA0\uFEA2\uFEA3\uFEA4\uFEA6\uFEA7\uFEA8\uFEAA\uFEAC\uFEAE\uFEB0\uFEB2\uFEB3\uFEB4\uFEB6\uFEB7\uFEB8\uFEBA\uFEBB\uFEBC\uFEBE\uFEBF\uFEC0\uFEC2\uFEC3\uFEC4\uFEC6\uFEC7\uFEC8\uFECA\uFECB\uFECC\uFECE\uFECF\uFED0\uFED2\uFED3\uFED4\uFED6\uFED7\uFED8\uFEDA\uFEDB\uFEDC\uFEDE\uFEDF\uFEE0\uFEE2\uFEE3\uFEE4\uFEE6\uFEE7\uFEE8\uFEEA\uFEEB\uFEEC\uFEEE\uFEF0\uFEF2\uFEF3\uFEF4\uFEF5\uFEF6\uFEF7\uFEF8\uFEF9\uFEFA\uFEFB\uFEFC"]
-  - file: "gfonts://Cairo@400"
+    glyphsets: [GF_Arabic_Core]
+    glyphs: [" !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~", "\uFB57\uFB58\uFB59\uFB7B\uFB7C\uFB7D\uFB8B\uFB8F\uFB90\uFB91\uFB93\uFB94\uFB95\uFBFD\uFBFE\uFBFF\uFE81\uFE83\uFE84\uFE85\uFE86\uFE87\uFE88\uFE89\uFE8A\uFE8B\uFE8C\uFE8D\uFE8E\uFE8F\uFE90\uFE91\uFE92\uFE93\uFE94\uFE95\uFE96\uFE97\uFE98\uFE99\uFE9A\uFE9B\uFE9C\uFE9D\uFE9E\uFE9F\uFEA0\uFEA1\uFEA2\uFEA3\uFEA4\uFEA5\uFEA6\uFEA7\uFEA8\uFEA9\uFEAA\uFEAB\uFEAC\uFEAD\uFEAE\uFEAF\uFEB0\uFEB1\uFEB2\uFEB3\uFEB4\uFEB5\uFEB6\uFEB7\uFEB8\uFEB9\uFEBA\uFEBB\uFEBC\uFEBD\uFEBE\uFEBF\uFEC0\uFEC1\uFEC2\uFEC3\uFEC4\uFEC5\uFEC6\uFEC7\uFEC8\uFEC9\uFECA\uFECB\uFECC\uFECD\uFECE\uFECF\uFED0\uFED1\uFED2\uFED3\uFED4\uFED5\uFED6\uFED7\uFED8\uFED9\uFEDA\uFEDB\uFEDC\uFEDD\uFEDE\uFEDF\uFEE0\uFEE1\uFEE2\uFEE3\uFEE4\uFEE5\uFEE6\uFEE7\uFEE8\uFEE9\uFEEA\uFEEB\uFEEC\uFEED\uFEEE\uFEEF\uFEF0\uFEF1\uFEF2\uFEF3\uFEF4\uFEF5\uFEF6\uFEF7\uFEF8\uFEF9\uFEFA\uFEFB\uFEFC", "°•·×–«»"]
+    extras:   # LVGL symbols: keyboard keys, dropdown arrow, eye, OK/close
+      - file: "https://raw.githubusercontent.com/lvgl/lvgl/v9.4.0/scripts/built_in_font/FontAwesome5-Solid+Brands+Regular.woff"
+        glyphs: ["\uF00C", "\uF00D", "\uF053", "\uF054", "\uF55A", "\uF11C", "\uF8A2", "\uF078", "\uF077", "\uF06E", "\uF070"]
+  - file: "gfonts://IBM Plex Sans Arabic@400"
     id: f_body
     size: 26
     bpp: 4
-    glyphsets: [GF_Latin_Core, GF_Arabic_Core]
-    # Arabic presentation forms: LVGL shapes Arabic into these code points; without them letters render as boxes
-    glyphs: ["\uFB51\uFB57\uFB58\uFB59\uFB67\uFB68\uFB69\uFB6B\uFB6C\uFB6D\uFB7B\uFB7C\uFB7D\uFB89\uFB8B\uFB8D\uFB8F\uFB90\uFB91\uFB93\uFB94\uFB95\uFB9F\uFBA7\uFBA8\uFBA9\uFBAB\uFBAC\uFBAD\uFBAF\uFBB1\uFBB2\uFBB3\uFBB4\uFBB5\uFBB6\uFBB7\uFBB8\uFBB9\uFBBD\uFBBE\uFBE8\uFBE9\uFBFD\uFBFE\uFBFF\uFC43\uFC44\uFC64\uFC65\uFC67\uFC68\uFC69\uFC6A\uFC6B\uFC6D\uFC6E\uFC6F\uFC70\uFC71\uFC73\uFC74\uFC75\uFC76\uFC77\uFC79\uFC7A\uFC7B\uFC86\uFC87\uFC8A\uFC8B\uFC8D\uFC8E\uFC8F\uFC91\uFC92\uFC94\uFC96\uFCFB\uFCFC\uFCFD\uFCFE\uFD05\uFD06\uFD07\uFD08\uFD0D\uFD0E\uFD0F\uFD10\uFD17\uFD18\uFD19\uFD1A\uFD21\uFD22\uFD23\uFD24\uFD29\uFD2A\uFD2B\uFD2C\uFD3E\uFD3F\uFDF2\uFE82\uFE84\uFE86\uFE88\uFE8A\uFE8B\uFE8C\uFE8E\uFE90\uFE91\uFE92\uFE94\uFE96\uFE97\uFE98\uFE9A\uFE9B\uFE9C\uFE9E\uFE9F\uFEA0\uFEA2\uFEA3\uFEA4\uFEA6\uFEA7\uFEA8\uFEAA\uFEAC\uFEAE\uFEB0\uFEB2\uFEB3\uFEB4\uFEB6\uFEB7\uFEB8\uFEBA\uFEBB\uFEBC\uFEBE\uFEBF\uFEC0\uFEC2\uFEC3\uFEC4\uFEC6\uFEC7\uFEC8\uFECA\uFECB\uFECC\uFECE\uFECF\uFED0\uFED2\uFED3\uFED4\uFED6\uFED7\uFED8\uFEDA\uFEDB\uFEDC\uFEDE\uFEDF\uFEE0\uFEE2\uFEE3\uFEE4\uFEE6\uFEE7\uFEE8\uFEEA\uFEEB\uFEEC\uFEEE\uFEF0\uFEF2\uFEF3\uFEF4\uFEF5\uFEF6\uFEF7\uFEF8\uFEF9\uFEFA\uFEFB\uFEFC"]
-    # LVGL symbols (keyboard keys, dropdown arrow, eye) so the Arabic font can draw them
-    extras:
+    glyphsets: [GF_Arabic_Core]
+    glyphs: [" !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~", "\uFB57\uFB58\uFB59\uFB7B\uFB7C\uFB7D\uFB8B\uFB8F\uFB90\uFB91\uFB93\uFB94\uFB95\uFBFD\uFBFE\uFBFF\uFE81\uFE83\uFE84\uFE85\uFE86\uFE87\uFE88\uFE89\uFE8A\uFE8B\uFE8C\uFE8D\uFE8E\uFE8F\uFE90\uFE91\uFE92\uFE93\uFE94\uFE95\uFE96\uFE97\uFE98\uFE99\uFE9A\uFE9B\uFE9C\uFE9D\uFE9E\uFE9F\uFEA0\uFEA1\uFEA2\uFEA3\uFEA4\uFEA5\uFEA6\uFEA7\uFEA8\uFEA9\uFEAA\uFEAB\uFEAC\uFEAD\uFEAE\uFEAF\uFEB0\uFEB1\uFEB2\uFEB3\uFEB4\uFEB5\uFEB6\uFEB7\uFEB8\uFEB9\uFEBA\uFEBB\uFEBC\uFEBD\uFEBE\uFEBF\uFEC0\uFEC1\uFEC2\uFEC3\uFEC4\uFEC5\uFEC6\uFEC7\uFEC8\uFEC9\uFECA\uFECB\uFECC\uFECD\uFECE\uFECF\uFED0\uFED1\uFED2\uFED3\uFED4\uFED5\uFED6\uFED7\uFED8\uFED9\uFEDA\uFEDB\uFEDC\uFEDD\uFEDE\uFEDF\uFEE0\uFEE1\uFEE2\uFEE3\uFEE4\uFEE5\uFEE6\uFEE7\uFEE8\uFEE9\uFEEA\uFEEB\uFEEC\uFEED\uFEEE\uFEEF\uFEF0\uFEF1\uFEF2\uFEF3\uFEF4\uFEF5\uFEF6\uFEF7\uFEF8\uFEF9\uFEFA\uFEFB\uFEFC", "°•·×–«»"]
+    extras:   # LVGL symbols: keyboard keys, dropdown arrow, eye, OK/close
       - file: "https://raw.githubusercontent.com/lvgl/lvgl/v9.4.0/scripts/built_in_font/FontAwesome5-Solid+Brands+Regular.woff"
-        glyphs: [
-          "\uF00C", "\uF00D", "\uF053", "\uF054", "\uF55A", "\uF11C",
-          "\uF8A2", "\uF078", "\uF077", "\uF06E", "\uF070",
-        ]
-  - file: "gfonts://Cairo@700"
+        glyphs: ["\uF00C", "\uF00D", "\uF053", "\uF054", "\uF55A", "\uF11C", "\uF8A2", "\uF078", "\uF077", "\uF06E", "\uF070"]
+  - file: "gfonts://IBM Plex Sans Arabic@700"
     id: f_card_title
-    size: 34
+    size: 30
     bpp: 4
-    glyphsets: [GF_Latin_Core, GF_Arabic_Core]
-    glyphs: ["\uFB51\uFB57\uFB58\uFB59\uFB67\uFB68\uFB69\uFB6B\uFB6C\uFB6D\uFB7B\uFB7C\uFB7D\uFB89\uFB8B\uFB8D\uFB8F\uFB90\uFB91\uFB93\uFB94\uFB95\uFB9F\uFBA7\uFBA8\uFBA9\uFBAB\uFBAC\uFBAD\uFBAF\uFBB1\uFBB2\uFBB3\uFBB4\uFBB5\uFBB6\uFBB7\uFBB8\uFBB9\uFBBD\uFBBE\uFBE8\uFBE9\uFBFD\uFBFE\uFBFF\uFC43\uFC44\uFC64\uFC65\uFC67\uFC68\uFC69\uFC6A\uFC6B\uFC6D\uFC6E\uFC6F\uFC70\uFC71\uFC73\uFC74\uFC75\uFC76\uFC77\uFC79\uFC7A\uFC7B\uFC86\uFC87\uFC8A\uFC8B\uFC8D\uFC8E\uFC8F\uFC91\uFC92\uFC94\uFC96\uFCFB\uFCFC\uFCFD\uFCFE\uFD05\uFD06\uFD07\uFD08\uFD0D\uFD0E\uFD0F\uFD10\uFD17\uFD18\uFD19\uFD1A\uFD21\uFD22\uFD23\uFD24\uFD29\uFD2A\uFD2B\uFD2C\uFD3E\uFD3F\uFDF2\uFE82\uFE84\uFE86\uFE88\uFE8A\uFE8B\uFE8C\uFE8E\uFE90\uFE91\uFE92\uFE94\uFE96\uFE97\uFE98\uFE9A\uFE9B\uFE9C\uFE9E\uFE9F\uFEA0\uFEA2\uFEA3\uFEA4\uFEA6\uFEA7\uFEA8\uFEAA\uFEAC\uFEAE\uFEB0\uFEB2\uFEB3\uFEB4\uFEB6\uFEB7\uFEB8\uFEBA\uFEBB\uFEBC\uFEBE\uFEBF\uFEC0\uFEC2\uFEC3\uFEC4\uFEC6\uFEC7\uFEC8\uFECA\uFECB\uFECC\uFECE\uFECF\uFED0\uFED2\uFED3\uFED4\uFED6\uFED7\uFED8\uFEDA\uFEDB\uFEDC\uFEDE\uFEDF\uFEE0\uFEE2\uFEE3\uFEE4\uFEE6\uFEE7\uFEE8\uFEEA\uFEEB\uFEEC\uFEEE\uFEF0\uFEF2\uFEF3\uFEF4\uFEF5\uFEF6\uFEF7\uFEF8\uFEF9\uFEFA\uFEFB\uFEFC"]
-  - file: "gfonts://Cairo@400"
+    glyphsets: [GF_Arabic_Core]
+    glyphs: [" !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~", "\uFB57\uFB58\uFB59\uFB7B\uFB7C\uFB7D\uFB8B\uFB8F\uFB90\uFB91\uFB93\uFB94\uFB95\uFBFD\uFBFE\uFBFF\uFE81\uFE83\uFE84\uFE85\uFE86\uFE87\uFE88\uFE89\uFE8A\uFE8B\uFE8C\uFE8D\uFE8E\uFE8F\uFE90\uFE91\uFE92\uFE93\uFE94\uFE95\uFE96\uFE97\uFE98\uFE99\uFE9A\uFE9B\uFE9C\uFE9D\uFE9E\uFE9F\uFEA0\uFEA1\uFEA2\uFEA3\uFEA4\uFEA5\uFEA6\uFEA7\uFEA8\uFEA9\uFEAA\uFEAB\uFEAC\uFEAD\uFEAE\uFEAF\uFEB0\uFEB1\uFEB2\uFEB3\uFEB4\uFEB5\uFEB6\uFEB7\uFEB8\uFEB9\uFEBA\uFEBB\uFEBC\uFEBD\uFEBE\uFEBF\uFEC0\uFEC1\uFEC2\uFEC3\uFEC4\uFEC5\uFEC6\uFEC7\uFEC8\uFEC9\uFECA\uFECB\uFECC\uFECD\uFECE\uFECF\uFED0\uFED1\uFED2\uFED3\uFED4\uFED5\uFED6\uFED7\uFED8\uFED9\uFEDA\uFEDB\uFEDC\uFEDD\uFEDE\uFEDF\uFEE0\uFEE1\uFEE2\uFEE3\uFEE4\uFEE5\uFEE6\uFEE7\uFEE8\uFEE9\uFEEA\uFEEB\uFEEC\uFEED\uFEEE\uFEEF\uFEF0\uFEF1\uFEF2\uFEF3\uFEF4\uFEF5\uFEF6\uFEF7\uFEF8\uFEF9\uFEFA\uFEFB\uFEFC", "°•·×–«»"]
+  - file: "gfonts://IBM Plex Sans Arabic@400"
     id: f_small
     size: 20
     bpp: 4
-    glyphsets: [GF_Latin_Core, GF_Arabic_Core]
-    glyphs: ["\uFB51\uFB57\uFB58\uFB59\uFB67\uFB68\uFB69\uFB6B\uFB6C\uFB6D\uFB7B\uFB7C\uFB7D\uFB89\uFB8B\uFB8D\uFB8F\uFB90\uFB91\uFB93\uFB94\uFB95\uFB9F\uFBA7\uFBA8\uFBA9\uFBAB\uFBAC\uFBAD\uFBAF\uFBB1\uFBB2\uFBB3\uFBB4\uFBB5\uFBB6\uFBB7\uFBB8\uFBB9\uFBBD\uFBBE\uFBE8\uFBE9\uFBFD\uFBFE\uFBFF\uFC43\uFC44\uFC64\uFC65\uFC67\uFC68\uFC69\uFC6A\uFC6B\uFC6D\uFC6E\uFC6F\uFC70\uFC71\uFC73\uFC74\uFC75\uFC76\uFC77\uFC79\uFC7A\uFC7B\uFC86\uFC87\uFC8A\uFC8B\uFC8D\uFC8E\uFC8F\uFC91\uFC92\uFC94\uFC96\uFCFB\uFCFC\uFCFD\uFCFE\uFD05\uFD06\uFD07\uFD08\uFD0D\uFD0E\uFD0F\uFD10\uFD17\uFD18\uFD19\uFD1A\uFD21\uFD22\uFD23\uFD24\uFD29\uFD2A\uFD2B\uFD2C\uFD3E\uFD3F\uFDF2\uFE82\uFE84\uFE86\uFE88\uFE8A\uFE8B\uFE8C\uFE8E\uFE90\uFE91\uFE92\uFE94\uFE96\uFE97\uFE98\uFE9A\uFE9B\uFE9C\uFE9E\uFE9F\uFEA0\uFEA2\uFEA3\uFEA4\uFEA6\uFEA7\uFEA8\uFEAA\uFEAC\uFEAE\uFEB0\uFEB2\uFEB3\uFEB4\uFEB6\uFEB7\uFEB8\uFEBA\uFEBB\uFEBC\uFEBE\uFEBF\uFEC0\uFEC2\uFEC3\uFEC4\uFEC6\uFEC7\uFEC8\uFECA\uFECB\uFECC\uFECE\uFECF\uFED0\uFED2\uFED3\uFED4\uFED6\uFED7\uFED8\uFEDA\uFEDB\uFEDC\uFEDE\uFEDF\uFEE0\uFEE2\uFEE3\uFEE4\uFEE6\uFEE7\uFEE8\uFEEA\uFEEB\uFEEC\uFEEE\uFEF0\uFEF2\uFEF3\uFEF4\uFEF5\uFEF6\uFEF7\uFEF8\uFEF9\uFEFA\uFEFB\uFEFC"]
-  - file: "gfonts://Cairo@700"
+    glyphsets: [GF_Arabic_Core]
+    glyphs: [" !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~", "\uFB57\uFB58\uFB59\uFB7B\uFB7C\uFB7D\uFB8B\uFB8F\uFB90\uFB91\uFB93\uFB94\uFB95\uFBFD\uFBFE\uFBFF\uFE81\uFE83\uFE84\uFE85\uFE86\uFE87\uFE88\uFE89\uFE8A\uFE8B\uFE8C\uFE8D\uFE8E\uFE8F\uFE90\uFE91\uFE92\uFE93\uFE94\uFE95\uFE96\uFE97\uFE98\uFE99\uFE9A\uFE9B\uFE9C\uFE9D\uFE9E\uFE9F\uFEA0\uFEA1\uFEA2\uFEA3\uFEA4\uFEA5\uFEA6\uFEA7\uFEA8\uFEA9\uFEAA\uFEAB\uFEAC\uFEAD\uFEAE\uFEAF\uFEB0\uFEB1\uFEB2\uFEB3\uFEB4\uFEB5\uFEB6\uFEB7\uFEB8\uFEB9\uFEBA\uFEBB\uFEBC\uFEBD\uFEBE\uFEBF\uFEC0\uFEC1\uFEC2\uFEC3\uFEC4\uFEC5\uFEC6\uFEC7\uFEC8\uFEC9\uFECA\uFECB\uFECC\uFECD\uFECE\uFECF\uFED0\uFED1\uFED2\uFED3\uFED4\uFED5\uFED6\uFED7\uFED8\uFED9\uFEDA\uFEDB\uFEDC\uFEDD\uFEDE\uFEDF\uFEE0\uFEE1\uFEE2\uFEE3\uFEE4\uFEE5\uFEE6\uFEE7\uFEE8\uFEE9\uFEEA\uFEEB\uFEEC\uFEED\uFEEE\uFEEF\uFEF0\uFEF1\uFEF2\uFEF3\uFEF4\uFEF5\uFEF6\uFEF7\uFEF8\uFEF9\uFEFA\uFEFB\uFEFC", "°•·×–«»"]
+  # Numbers for clocks / temperatures
+  - file: "gfonts://IBM Plex Sans Arabic@600"
     id: f_clock
-    size: 120
+    size: 96
     bpp: 4
-    glyphs: "0123456789:-°C "
-  # Giant home-screen clock
-  - file: "gfonts://Cairo@700"
+    glyphs: "0123456789:-°C% "
+  - file: "gfonts://IBM Plex Sans Arabic@200"
     id: f_clock_xl
-    size: 210
+    size: 190
     bpp: 4
-    glyphs: "0123456789:-"
-  # Card / dock / app icons (Material Design Icons). Add new icons here.
+    glyphs: "0123456789:- "
+  # App / widget / dock icons (Material Design Icons, https://pictogrammers.com/library/mdi/).
+  # To use a new icon: add its code point here, then write it as "\U000Fxxxx".
   - file: "https://raw.githubusercontent.com/Templarian/MaterialDesign-Webfont/v7.4.47/fonts/materialdesignicons-webfont.ttf"
     id: f_icons
     size: 52
@@ -72,50 +75,47 @@ font:
       "\U000F0493", # cog
       "\U000F05A9", # wifi
       "\U000F05AA", # wifi-off
-      "\U000F004D", # arrow-left
       "\U000F06B0", # update
       "\U000F02DC", # home
       "\U000F00DF", # brightness-6
       "\U000F00ED", # calendar
+      "\U000F034E", # map-marker
+      "\U000F02FD", # information-outline
+      "\U000F050F", # thermometer
+      "\U000F054B", # umbrella
+      "\U000F059D", # weather-windy
     ]
   - file: "https://raw.githubusercontent.com/Templarian/MaterialDesign-Webfont/v7.4.47/fonts/materialdesignicons-webfont.ttf"
     id: f_icons_dock
-    size: 40
+    size: 44
     bpp: 4
     glyphs: *mdi_glyphs
+  # Small icons: status bar, back button, list arrows
   - file: "https://raw.githubusercontent.com/Templarian/MaterialDesign-Webfont/v7.4.47/fonts/materialdesignicons-webfont.ttf"
     id: f_icons_small
     size: 32
     bpp: 4
-    glyphs: ["\U000F05A9", "\U000F05AA", "\U000F004D",
-             "\U000F0079", "\U000F0080", "\U000F007D", "\U000F007A", "\U000F008E", "\U000F0084"]
+    glyphs: [
+      "\U000F05A9", "\U000F05AA",                 # wifi, wifi-off
+      "\U000F0054", "\U000F004D", "\U000F0141",   # arrow-right (back), arrow-left, chevron-left
+      "\U000F0079", "\U000F0080", "\U000F007D", "\U000F007A", "\U000F008E", "\U000F0084",  # battery
+    ]
 
 color:
-  - id: c_bg
-    hex: "0E1116"
-  - id: c_card
-    hex: "1B2029"
-  - id: c_accent
-    hex: "4F8CFF"
-  - id: c_text
-    hex: "F2F4F8"
-  - id: c_muted
-    hex: "AEB6C6"
-  - id: c_bg2
-    hex: "23314F"
-  - id: c_glass
-    hex: "FFFFFF"
-  - id: c_sun
-    hex: "FFC24B"
-  - id: c_teal
-    hex: "4FD1C5"
-  - id: c_purple
-    hex: "B794F4"
-  - id: c_orange
-    hex: "F6AD55"
-  - id: c_green
-    hex: "48BB78"
-  - id: c_pink
-    hex: "ED64A6"
-  - id: c_grey
-    hex: "718096"
+  - { id: c_bg,     hex: "0B0F17" }   # page background (top)
+  - { id: c_bg2,    hex: "1A2540" }   # page background (bottom)
+  - { id: c_card,   hex: "1B2232" }   # cards / buttons
+  - { id: c_card2,  hex: "263048" }   # pressed / selected
+  - { id: c_accent, hex: "4F8CFF" }
+  - { id: c_text,   hex: "F2F4F8" }
+  - { id: c_muted,  hex: "9AA4B8" }
+  - { id: c_glass,  hex: "FFFFFF" }
+  - { id: c_sun,    hex: "FFC24B" }
+  - { id: c_teal,   hex: "4FD1C5" }
+  - { id: c_purple, hex: "B794F4" }
+  - { id: c_orange, hex: "F6AD55" }
+  - { id: c_green,  hex: "48BB78" }
+  - { id: c_pink,   hex: "ED64A6" }
+  - { id: c_grey,   hex: "718096" }
+  - { id: c_red,    hex: "F56565" }
+  - { id: c_white,  hex: "FFFFFF" }

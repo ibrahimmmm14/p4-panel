@@ -1,0 +1,197 @@
+# =============================================================================
+# APP: Prayer times + Hijri date — aladhan.com (free, no key).
+# City + calculation method = Settings > Region (core/regions.h).
+# =============================================================================
+globals:
+  - { id: prayer_times, type: "std::array<std::string, 6>" }   # fajr, sunrise, dhuhr, asr, maghrib, isha ("HH:MM")
+
+lvgl:
+  pages:
+    - id: !extend page_home
+      widgets:
+        - obj:
+            id: !extend home_widgets
+            widgets:
+              - !include { file: _parts/card.yaml, vars: { key: pr, page: page_prayer, icon: "\U000F0D45", color: c_teal, title: "--:--", sub: "جاري تحميل مواقيت الصلاة..." } }
+        - obj:
+            id: !extend dock
+            widgets:
+              - !include { file: _parts/dock_item.yaml, vars: { page: page_prayer, icon: "\U000F0D45", color: c_teal, name: "الصلاة" } }
+
+    - id: page_prayer
+      styles: st_page
+      scrollable: false
+      widgets:
+        - !include { file: _parts/app_header.yaml, vars: { title: "مواقيت الصلاة", back: page_home } }
+        - label: { id: pr_page_info, align: TOP_MID, y: 150, text: "", text_color: c_muted }
+        - obj:
+            align: TOP_MID
+            y: 200
+            width: 900
+            height: 560
+            radius: 28
+            bg_color: c_glass
+            bg_opa: 7%
+            pad_all: 24
+            scrollable: false
+            layout:
+              pad_row: 12
+              type: FLEX
+              flex_flow: COLUMN
+              flex_align_main: SPACE_EVENLY
+            widgets:
+              - obj:
+                  id: pr_row_0
+                  width: 100%
+                  height: 64
+                  radius: 18
+                  bg_color: c_teal
+                  bg_opa: TRANSP
+                  scrollable: false
+                  pad_left: 28
+                  pad_right: 28
+                  widgets:
+                    - label: { align: RIGHT_MID, text: "الفجر", text_font: f_title }
+                    - label: { id: pr_t_0, align: LEFT_MID, text: "--:--", text_font: f_title }
+              - obj:
+                  id: pr_row_1
+                  width: 100%
+                  height: 64
+                  radius: 18
+                  bg_color: c_teal
+                  bg_opa: TRANSP
+                  scrollable: false
+                  pad_left: 28
+                  pad_right: 28
+                  widgets:
+                    - label: { align: RIGHT_MID, text: "الشروق", text_font: f_title }
+                    - label: { id: pr_t_1, align: LEFT_MID, text: "--:--", text_font: f_title }
+              - obj:
+                  id: pr_row_2
+                  width: 100%
+                  height: 64
+                  radius: 18
+                  bg_color: c_teal
+                  bg_opa: TRANSP
+                  scrollable: false
+                  pad_left: 28
+                  pad_right: 28
+                  widgets:
+                    - label: { align: RIGHT_MID, text: "الظهر", text_font: f_title }
+                    - label: { id: pr_t_2, align: LEFT_MID, text: "--:--", text_font: f_title }
+              - obj:
+                  id: pr_row_3
+                  width: 100%
+                  height: 64
+                  radius: 18
+                  bg_color: c_teal
+                  bg_opa: TRANSP
+                  scrollable: false
+                  pad_left: 28
+                  pad_right: 28
+                  widgets:
+                    - label: { align: RIGHT_MID, text: "العصر", text_font: f_title }
+                    - label: { id: pr_t_3, align: LEFT_MID, text: "--:--", text_font: f_title }
+              - obj:
+                  id: pr_row_4
+                  width: 100%
+                  height: 64
+                  radius: 18
+                  bg_color: c_teal
+                  bg_opa: TRANSP
+                  scrollable: false
+                  pad_left: 28
+                  pad_right: 28
+                  widgets:
+                    - label: { align: RIGHT_MID, text: "المغرب", text_font: f_title }
+                    - label: { id: pr_t_4, align: LEFT_MID, text: "--:--", text_font: f_title }
+              - obj:
+                  id: pr_row_5
+                  width: 100%
+                  height: 64
+                  radius: 18
+                  bg_color: c_teal
+                  bg_opa: TRANSP
+                  scrollable: false
+                  pad_left: 28
+                  pad_right: 28
+                  widgets:
+                    - label: { align: RIGHT_MID, text: "العشاء", text_font: f_title }
+                    - label: { id: pr_t_5, align: LEFT_MID, text: "--:--", text_font: f_title }
+
+script:
+  - id: pr_fetch
+    then:
+      - if:
+          condition:
+            lambda: 'return network::is_connected();'
+          then:
+            - http_request.get:
+                url: !lambda |-
+                  const P4Region &r = p4_region((int) id(region_sel).state);
+                  return str_sprintf("https://api.aladhan.com/v1/timings?latitude=%.2f&longitude=%.2f&method=%d",
+                                     r.lat, r.lon, r.method);
+                capture_response: true
+                max_response_buffer_size: 8192
+                on_response:
+                  then:
+                    - if:
+                        condition:
+                          lambda: 'return response->status_code == 200;'
+                        then:
+                          - script.execute: { id: pr_apply, body: !lambda 'return body;' }
+
+  # Parse aladhan JSON
+  - id: pr_apply
+    parameters:
+      body: std::string
+    then:
+      - lambda: |-
+          json::parse_json(body, [](JsonObject root) -> bool {
+            JsonObject tm = root["data"]["timings"];
+            const char *keys[] = {"Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha"};
+            for (int i = 0; i < 6; i++) id(prayer_times)[i] = std::string(tm[keys[i]] | "").substr(0, 5);
+            JsonObject h = root["data"]["date"]["hijri"];
+            id(hijri_text) = std::string(h["day"] | "") + " " + (h["month"]["ar"] | "") + " " + (h["year"] | "") + " هـ";
+            return true;
+          });
+      - script.execute: ev_minute
+
+  # Every minute: times in the chosen 12/24h format, highlight + countdown to the next prayer
+  - id: !extend ev_minute
+    then:
+      - lambda: |-
+          static const char *names[] = {"الفجر", "الشروق", "الظهر", "العصر", "المغرب", "العشاء"};
+          lv_obj_t *times[] = {id(pr_t_0), id(pr_t_1), id(pr_t_2), id(pr_t_3), id(pr_t_4), id(pr_t_5)};
+          lv_obj_t *rows[] = {id(pr_row_0), id(pr_row_1), id(pr_row_2), id(pr_row_3), id(pr_row_4), id(pr_row_5)};
+          auto &pt = id(prayer_times);
+          bool h24 = id(clock_24h).state;
+          for (int i = 0; i < 6; i++) lv_label_set_text(times[i], p4_hm_str(pt[i], h24).c_str());
+          const P4Region &r = p4_region((int) id(region_sel).state);
+          lv_label_set_text(id(pr_page_info), (std::string(r.name) + " · " + id(hijri_text)).c_str());
+          auto t = id(clock_time).now();
+          if (!t.is_valid() || pt[0].size() < 5) return;
+          auto mins = [&](int i) { return atoi(pt[i].substr(0, 2).c_str()) * 60 + atoi(pt[i].substr(3, 2).c_str()); };
+          int now_min = t.hour * 60 + t.minute, next = -1, next_min = 0;
+          for (int i = 0; i < 6; i++) {
+            if (i == 1) continue;                        // skip sunrise
+            if (mins(i) > now_min) { next = i; next_min = mins(i); break; }
+          }
+          if (next < 0) { next = 0; next_min = 24 * 60 + mins(0); }   // after Isha -> tomorrow's Fajr
+          for (int i = 0; i < 6; i++) lv_obj_set_style_bg_opa(rows[i], i == next ? LV_OPA_30 : LV_OPA_TRANSP, 0);
+          int left = next_min - now_min;
+          std::string title = std::string(names[next]) + "  " + p4_hm_str(pt[next], h24);
+          std::string sub = left >= 60 ? str_sprintf("بعد %d ساعة و %d دقيقة", left / 60, left % 60)
+                                       : str_sprintf("بعد %d دقيقة", left);
+          lv_label_set_text(id(pr_title), title.c_str());
+          lv_label_set_text(id(pr_sub), sub.c_str());
+
+  - id: !extend ev_region
+    then:
+      - script.execute: pr_fetch
+
+interval:
+  - interval: 3h
+    startup_delay: 20s
+    then:
+      - script.execute: pr_fetch

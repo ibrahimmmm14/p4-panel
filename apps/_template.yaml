@@ -1,0 +1,47 @@
+# =============================================================================
+# APP TEMPLATE — copy to apps/<name>.yaml, replace every "myapp", then add
+#   myapp: !include myapp.yaml
+# to apps/index.yaml. An app = (1) a widget card on the home screen,
+# (2) an icon in the dock, (3) its own page with a back button. Each part is
+# optional (Settings has no widget, for example).
+#
+# Rules:
+#   * ids must be unique across ALL apps -> prefix them with the app name.
+#   * icons: Material Design Icons code points, add new ones to &mdi_glyphs in core/theme.yaml.
+#   * colours: c_accent c_sun c_teal c_purple c_orange c_green c_pink c_grey c_red (core/theme.yaml).
+#   * fonts: f_title f_card_title f_body f_small (Arabic + English), f_clock (numbers).
+#   * Arabic + numbers in one label: put the Arabic first ("العصر 2:52"), it renders right.
+#   * data from the internet: http_request.get + json::parse_json (see apps/weather.yaml).
+#   * the city the owner chose: p4_region((int) id(region_sel).state) -> .name .lat .lon
+#   * hooks: extend ev_minute (every minute) / ev_region (city changed), see below.
+# =============================================================================
+lvgl:
+  pages:
+    - id: !extend page_home
+      widgets:
+        # (1) home-screen widget: fill it later with id(myapp_title) / id(myapp_sub) / id(myapp_icon)
+        - obj:
+            id: !extend home_widgets
+            widgets:
+              - !include { file: _parts/card.yaml, vars: { key: myapp, page: page_myapp, icon: "\U000F02FD", color: c_pink, title: "عنوان", sub: "سطر صغير" } }
+        # (2) dock icon
+        - obj:
+            id: !extend dock
+            widgets:
+              - !include { file: _parts/dock_item.yaml, vars: { page: page_myapp, icon: "\U000F02FD", color: c_pink, name: "تطبيقي" } }
+
+    # (3) the app's page
+    - id: page_myapp
+      styles: st_page
+      scrollable: false
+      widgets:
+        - !include { file: _parts/app_header.yaml, vars: { title: "تطبيقي", back: page_home } }
+        - label: { id: myapp_big, align: CENTER, text: "أهلاً", text_font: f_title }
+
+script:
+  - id: !extend ev_minute
+    then:
+      - lambda: |-
+          auto t = id(clock_time).now();
+          if (!t.is_valid()) return;
+          lv_label_set_text(id(myapp_sub), ("الساعة " + p4_hm(t.hour, t.minute, id(clock_24h).state)).c_str());

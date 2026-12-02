@@ -12,18 +12,29 @@ No downloads, no cables, no Home Assistant needed.
 ## Repo layout
 | Path | What | Edit? |
 |---|---|---|
-| `panel.yaml` | entry point, settings (timezone, name, update interval) | settings only |
-| `dashboard/pages.yaml` | the screens: launcher, apps, widgets | **yes** |
-| `dashboard/data.yaml` | internet data (weather, etc.) | **yes** |
-| `core/theme.yaml` | colours, fonts, icons | yes |
-| `core/network.yaml` | Wi-Fi hotspot setup, web page, time | rarely |
-| `core/wifi_ui.yaml` | on-panel Wi-Fi page: scan, password, Arabic/English keyboard | no |
+| `apps/` | **the apps**: each one = home widget + dock icon + page. `apps/index.yaml` lists them | **yes** |
+| `apps/_template.yaml` | starting point for a new app | copy it |
+| `core/ui.yaml` | home screen, status bar, dock, styles, events | yes |
+| `core/theme.yaml` | colours, fonts (IBM Plex Sans Arabic), icons | yes |
+| `core/regions.h` | cities for Settings > Region (weather, prayer times, time zone) | yes |
+| `sim/` | PC simulator: renders every screen to a picture | tool |
+| `panel.yaml` | entry point for the real panel | settings only |
+| `core/device.yaml` | touch, rotation, Wi-Fi radio, backlight glue | no |
+| `core/network.yaml` | Wi-Fi hotspot backup, web page, internet time | no |
 | `core/updates.yaml` | GitHub auto-update | no |
-| `hardware/` | display/touch/Wi-Fi for V1/V2/V3 boards | no |
-| `docs/HARDWARE.md` | full hardware reference: specs, pin map, variants, flashing, schematics | reference |
 | `core/battery.yaml` | battery % in the status bar (GPIO52 ADC) | no |
-| `docs/HARDWARE.md` | full hardware reference: specs, pin map, variants, flashing, schematics | reference |
+| `hardware/` | display/touch/Wi-Fi for V1/V2/V3 boards | no |
 | `components/gsl3680` | touch driver (from kvj/esphome via espcontrol, ESPHome licence) | no |
+| `docs/HARDWARE.md` | full hardware reference: specs, pin map, variants, flashing, schematics | reference |
+
+## Apps today
+| App | Home widget | Page |
+|---|---|---|
+| الساعة | big clock + Gregorian + Hijri date | full-screen clock |
+| الطقس | temperature, sky, max/min (open-meteo) | details |
+| الصلاة | next prayer + countdown (aladhan) | all 6 times, next one highlighted |
+| ملاحظات | note of the day | notes list (edit `apps/notes.yaml`) |
+| الإعدادات | — | Wi-Fi (Arabic/English keyboard), clock 12/24h, region, brightness, updates |
 
 ## One-time setup
 1. Create a **public** GitHub repo and push this folder to it.

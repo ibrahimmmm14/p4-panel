@@ -4,7 +4,7 @@
 substitutions:
   name: "p4-panel"
   friendly_name: "P4 Panel"
-  timezone: "Africa/Cairo"
+  timezone: "Asia/Riyadh"     # boot default; Settings > Region overrides it
   # Filled in by GitHub Actions on every build (1.0.<run number>). Leave as "dev".
   firmware_version: "dev"
   project_name: "p4panel.dashboard"
@@ -26,8 +26,7 @@ packages:
   updates:  !include core/updates.yaml
   battery:  !include core/battery.yaml   # _Y1 models (with battery) only
   theme:    !include core/theme.yaml
-  # ---- Everything below is the dashboard. Edit freely. ----
-  dashboard: !include dashboard/pages.yaml
-  data:      !include dashboard/data.yaml
-  # System Wi-Fi page — keep it AFTER the dashboard so page_home stays the first page.
-  wifi_ui:   !include core/wifi_ui.yaml
+  ui:       !include core/ui.yaml        # home screen, status bar, dock, events
+  device:   !include core/device.yaml    # touch, rotation, Wi-Fi, backlight glue
+  # ---- Apps: edit apps/index.yaml to add/remove apps ----
+  apps:     !include apps/index.yaml

@@ -1,0 +1,97 @@
+# =============================================================================
+# DEVICE GLUE — things only the real panel has (touch, rotation, Wi-Fi radio,
+# backlight, OTA). The simulator replaces this file with sim/stubs.yaml, so every
+# script here must also exist there with the same parameters.
+# DO NOT EDIT unless asked: this keeps the panel online.
+# =============================================================================
+lvgl:
+  rotation: 90                 # panel is 800x1280 portrait, used as 1280x800 landscape
+  touchscreens:
+    - touchscreen_id: touch
+
+text_sensor:
+  - platform: wifi_info
+    ssid:
+      id: wifi_ssid
+      on_value:
+        - script.execute: wifi_refresh_status
+    ip_address:
+      id: wifi_ip
+      on_value:
+        - script.execute: wifi_refresh_status
+    scan_results:
+      id: wifi_scan
+      internal: true
+      on_value:
+        - lambda: |-
+            // Unique SSIDs, strongest first, as dropdown options
+            std::vector<std::pair<int, std::string>> nets;
+            for (auto &r : wifi::global_wifi_component->get_scan_result()) {
+              std::string s(r.get_ssid().c_str(), r.get_ssid().size());
+              if (s.empty()) continue;
+              bool dup = false;
+              for (auto &n : nets) if (n.second == s) { dup = true; if (r.get_rssi() > n.first) n.first = r.get_rssi(); }
+              if (!dup) nets.push_back({r.get_rssi(), s});
+            }
+            std::sort(nets.begin(), nets.end(), [](auto &a, auto &b) { return a.first > b.first; });
+            std::string opts;
+            for (auto &n : nets) { if (!opts.empty()) opts += "\n"; opts += n.second; }
+            if (opts.empty()) opts = "...";
+            lv_dropdown_set_options(id(wifi_dd)->obj, opts.c_str());
+
+script:
+  # ---- used by apps/settings*.yaml (sim/stubs.yaml has fakes with the same names) ----
+  - id: wifi_connect
+    parameters:
+      ssid: std::string
+      password: std::string
+    then:
+      - wifi.configure:
+          ssid: !lambda 'return ssid;'
+          password: !lambda 'return password;'
+          save: true
+          timeout: 30s
+          on_connect:
+            - script.execute: wifi_refresh_status
+            - lvgl.textarea.update: { id: wifi_pw, text: "" }
+          on_error:
+            - lvgl.label.update: { id: wifi_status, text: "فشل الاتصال - راجع كلمة السر" }
+
+  - id: wifi_rescan
+    then:
+      - lambda: 'wifi::global_wifi_component->start_scanning();'
+
+  - id: set_brightness
+    parameters:
+      level: int
+    then:
+      - light.turn_on:
+          id: backlight
+          brightness: !lambda 'return level / 100.0f;'
+
+  - id: check_updates
+    then:
+      - component.update: github_update
+      - delay: 10s
+      - lvgl.label.update: { id: upd_status, text: "انت على آخر نسخة" }
+
+  - id: wifi_refresh_status
+    then:
+      - lambda: |-
+          bool on = wifi::global_wifi_component->is_connected();
+          std::string ssid = id(wifi_ssid).state;
+          lv_label_set_text(id(wifi_status), on ? ("متصل بـ " + ssid + "  (" + id(wifi_ip).state + ")").c_str() : "غير متصل");
+          lv_label_set_text(id(set_wifi_val), on ? ssid.c_str() : "غير متصل");
+          lv_label_set_text(id(sb_wifi), on ? "\U000F05A9" : "\U000F05AA");
+
+esphome:
+  on_boot:
+    - priority: -100
+      then:
+        - delay: 25s
+        # No Wi-Fi after boot? Open the Wi-Fi page so the owner can set it from the panel.
+        - if:
+            condition:
+              not: wifi.connected
+            then:
+              - lvgl.page.show: page_wifi
