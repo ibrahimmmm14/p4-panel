@@ -87,6 +87,13 @@ font:
       "\U000F0020", # alarm
       "\U000F057E", # volume-high
       "\U000F03EB", # pencil
+      "\U000F05DA", # book-open-page-variant (Quran)
+      "\U000F040A", # play
+      "\U000F04DB", # stop
+      "\U000F04AD", # skip-next
+      "\U000F04AE", # skip-previous
+      "\U000F075E", # volume-minus
+      "\U000F075D", # volume-plus
     ]
   - file: "https://raw.githubusercontent.com/Templarian/MaterialDesign-Webfont/v7.4.47/fonts/materialdesignicons-webfont.ttf"
     id: f_icons_dock
