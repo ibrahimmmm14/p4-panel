@@ -102,6 +102,55 @@ static inline const P4Adhan &p4_adhan(int i) {
   return v[i];
 }
 
+// ---- Quran app: surah names + reciters (full-surah MP3 streamed from the internet) ----
+static const char *const P4_SURAHS[114] = {
+    "الفاتحة", "البقرة", "آل عمران", "النساء", "المائدة", "الأنعام", "الأعراف", "الأنفال", "التوبة", "يونس",
+    "هود", "يوسف", "الرعد", "إبراهيم", "الحجر", "النحل", "الإسراء", "الكهف", "مريم", "طه",
+    "الأنبياء", "الحج", "المؤمنون", "النور", "الفرقان", "الشعراء", "النمل", "القصص", "العنكبوت", "الروم",
+    "لقمان", "السجدة", "الأحزاب", "سبأ", "فاطر", "يس", "الصافات", "ص", "الزمر", "غافر",
+    "فصلت", "الشورى", "الزخرف", "الدخان", "الجاثية", "الأحقاف", "محمد", "الفتح", "الحجرات", "ق",
+    "الذاريات", "الطور", "النجم", "القمر", "الرحمن", "الواقعة", "الحديد", "المجادلة", "الحشر", "الممتحنة",
+    "الصف", "الجمعة", "المنافقون", "التغابن", "الطلاق", "التحريم", "الملك", "القلم", "الحاقة", "المعارج",
+    "نوح", "الجن", "المزمل", "المدثر", "القيامة", "الإنسان", "المرسلات", "النبأ", "النازعات", "عبس",
+    "التكوير", "الانفطار", "المطففين", "الانشقاق", "البروج", "الطارق", "الأعلى", "الغاشية", "الفجر", "البلد",
+    "الشمس", "الليل", "الضحى", "الشرح", "التين", "العلق", "القدر", "البينة", "الزلزلة", "العاديات",
+    "القارعة", "التكاثر", "العصر", "الهمزة", "الفيل", "قريش", "الماعون", "الكوثر", "الكافرون", "النصر",
+    "المسد", "الإخلاص", "الفلق", "الناس"};
+// url: MP3 address of one surah; {nnn} = surah number with zeros (001..114), {n} = plain number (1..114).
+struct P4Reciter {
+  const char *name;
+  const char *url;
+};
+static const P4Reciter P4_RECITERS_BUILTIN[] = {
+    {"مشاري العفاسي", "https://cdn.mp3quran.net/audio/mishary-alafasy/r1/{nnn}.mp3"},
+    {"ماهر المعيقلي", "https://cdn.mp3quran.net/audio/maher-muaiqly/r1/{nnn}.mp3"},
+    {"عبد الباسط - مرتل", "https://cdn.islamic.network/quran/audio-surah/128/ar.abdulbasitmurattal/{n}.mp3"},
+    {"عبد الباسط - مجود", "https://cdn.islamic.network/quran/audio-surah/128/ar.abdulbasitmujawwad/{n}.mp3"},
+    {"محمود خليل الحصري", "https://cdn.mp3quran.net/audio/mahmoud-husary/r1/{nnn}.mp3"},
+    {"محمد صديق المنشاوي", "https://cdn.mp3quran.net/audio/muhammad-minshawi/r1/{nnn}.mp3"},
+};
+static const size_t P4_RECITER_SLOTS = 6;   // reciter buttons in the Quran app
+static inline std::vector<P4Reciter> &p4_reciters() {
+  static std::vector<P4Reciter> v(std::begin(P4_RECITERS_BUILTIN), std::end(P4_RECITERS_BUILTIN));
+  return v;
+}
+static inline const P4Reciter &p4_reciter(int i) {
+  auto &v = p4_reciters();
+  if (i < 0 || (size_t) i >= v.size()) i = 0;
+  return v[i];
+}
+// MP3 URL of surah `surah` (0 = Al-Fatiha) by reciter `reciter`
+static inline std::string p4_quran_url(int reciter, int surah) {
+  if (surah < 0 || surah > 113) surah = 0;
+  std::string u = p4_reciter(reciter).url;
+  char n3[8], n1[8];
+  snprintf(n3, sizeof(n3), "%03d", surah + 1);
+  snprintf(n1, sizeof(n1), "%d", surah + 1);
+  for (size_t p; (p = u.find("{nnn}")) != std::string::npos;) u.replace(p, 5, n3);
+  for (size_t p; (p = u.find("{n}")) != std::string::npos;) u.replace(p, 3, n1);
+  return u;
+}
+
 // ---- week days for alarms: bit d = P4_DAYS[d] (0 = Sunday, same as ESPHome day_of_week - 1) ----
 static const char *const P4_DAYS_SHORT[] = {"أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت"};
 static inline std::string p4_days_text(int mask) {

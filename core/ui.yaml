@@ -211,6 +211,17 @@ script:
               }
               if (!v.empty()) p4_adhans() = v;
             }
+            JsonArray rc = root["reciters"];
+            if (!rc.isNull() && rc.size() > 0) {
+              std::vector<P4Reciter> v;
+              for (JsonObject o : rc) {
+                const char *n = o["name"] | (const char *) nullptr;
+                const char *u = o["url"] | (const char *) nullptr;
+                if (!n || !u || v.size() >= P4_RECITER_SLOTS) continue;
+                v.push_back({p4_keep(n), p4_keep(u)});
+              }
+              if (!v.empty()) p4_reciters() = v;
+            }
             return true;
           });
           id(data_changed) = ok;

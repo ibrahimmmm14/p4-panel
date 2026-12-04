@@ -1,5 +1,5 @@
 {
- "_help": "Live data for the panel. Edit and push: the panel picks it up within ~3 minutes, no new firmware. regions: first = default city; method = aladhan method; utc_offset_min = minutes from UTC. themes: max 6, colours as hex RRGGBB. adhans: max 2 MP3 URLs.",
+ "_help": "Live data for the panel. Edit and push: the panel picks it up within ~3 minutes, no new firmware. regions: first = default city; method = aladhan method; utc_offset_min = minutes from UTC. themes: max 6, colours as hex RRGGBB. adhans: max 2 MP3 URLs. reciters (Quran app): max 6, url = MP3 of one surah, {nnn} = 001..114, {n} = 1..114.",
  "regions": [
   {
    "name": "الرياض",
@@ -168,6 +168,32 @@
   {
    "name": "عبد الباسط",
    "url": "https://raw.githubusercontent.com/Kiwifu/adhan-mp3/main/Abdulbasit_Abdusamad_1_-_Egypt_%28%D8%B9%D8%A8%D8%AF_%D8%A7%D9%84%D8%A8%D8%A7%D8%B3%D8%B7_%D8%B9%D8%A8%D8%AF_%D8%A7%D9%84%D8%B5%D9%85%D8%AF_-_%D9%85%D8%B5%D8%B1%29.mp3"
+  }
+ ],
+ "reciters": [
+  {
+   "name": "مشاري العفاسي",
+   "url": "https://cdn.mp3quran.net/audio/mishary-alafasy/r1/{nnn}.mp3"
+  },
+  {
+   "name": "ماهر المعيقلي",
+   "url": "https://cdn.mp3quran.net/audio/maher-muaiqly/r1/{nnn}.mp3"
+  },
+  {
+   "name": "عبد الباسط - مرتل",
+   "url": "https://cdn.islamic.network/quran/audio-surah/128/ar.abdulbasitmurattal/{n}.mp3"
+  },
+  {
+   "name": "عبد الباسط - مجود",
+   "url": "https://cdn.islamic.network/quran/audio-surah/128/ar.abdulbasitmujawwad/{n}.mp3"
+  },
+  {
+   "name": "محمود خليل الحصري",
+   "url": "https://cdn.mp3quran.net/audio/mahmoud-husary/r1/{nnn}.mp3"
+  },
+  {
+   "name": "محمد صديق المنشاوي",
+   "url": "https://cdn.mp3quran.net/audio/muhammad-minshawi/r1/{nnn}.mp3"
   }
  ]
 }

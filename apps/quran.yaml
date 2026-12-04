@@ -1,0 +1,423 @@
+# =============================================================================
+# APP: Quran — listen to any surah, recited by the reader the owner picks.
+# Full-surah MP3s are streamed from the internet (mp3quran.net / islamic.network, free, no key)
+# through the same player as the adhan. When a surah ends the next one starts by itself.
+# Reciters (name + URL pattern) = p4_reciters() (data/panel.json "reciters", defaults in core/regions.h).
+# Surah names = P4_SURAHS (core/regions.h).
+#
+# Sound: the player (adhan_player / speaker_amp, core/device.yaml) only exists on the panel, so the
+# lambdas that touch it are inside #ifdef USE_MEDIA_PLAYER; the simulator skips them.
+# The adhan has priority: when it starts (prayer time or "تجربة") the recitation stops.
+# =============================================================================
+globals:
+  - { id: quran_surah, type: int, restore_value: true, initial_value: "0" }      # 0 = Al-Fatiha .. 113 = An-Nas
+  - { id: quran_reciter, type: int, restore_value: true, initial_value: "0" }
+  - { id: quran_on, type: bool, initial_value: "false" }                         # recitation playing
+  - { id: quran_t0, type: uint32_t, initial_value: "0" }                         # millis() when the surah was started
+  - { id: quran_msg, type: std::string }                                         # status / error line
+
+esphome:
+  on_boot:
+    - priority: -100
+      then:
+        - lambda: |-
+            std::string o;
+            for (int i = 0; i < 114; i++) { if (i) o += "\n"; o += str_sprintf("%d ", i + 1) + P4_SURAHS[i]; }
+            lv_roller_set_options(id(qr_roller)->obj, o.c_str(), LV_ROLLER_MODE_NORMAL);
+        - script.execute: quran_refresh
+
+lvgl:
+  pages:
+    - id: !extend page_home
+      widgets:
+        - obj:
+            id: !extend home_widgets
+            widgets:
+              - !include { file: _parts/card.yaml, vars: { key: qr, page: page_quran, icon: "\U000F05DA", color: c_green, title: "القرآن الكريم", sub: "اضغط للاستماع" } }
+        - obj:
+            id: !extend dock
+            widgets:
+              - !include { file: _parts/dock_item.yaml, vars: { page: page_quran, icon: "\U000F05DA", color: c_green, name: "القرآن" } }
+
+    - id: page_quran
+      styles: st_page
+      scrollable: false
+      widgets:
+        - !include { file: _parts/app_header.yaml, vars: { title: "القرآن الكريم", back: page_home } }
+        # ---- surah list (right) ----
+        - obj:
+            align: TOP_RIGHT
+            x: -40
+            y: 160
+            width: 440
+            height: 620
+            radius: 28
+            bg_color: c_glass
+            bg_opa: 7%
+            pad_all: 0
+            scrollable: false
+            widgets:
+              - label: { align: TOP_RIGHT, x: -28, y: 18, text: "السورة", text_font: f_title }
+              - roller:
+                  id: qr_roller
+                  align: TOP_MID
+                  y: 80
+                  width: 400
+                  height: 524
+                  options: ["..."]
+                  text_font: f_title
+                  text_color: c_muted
+                  bg_opa: TRANSP
+                  border_width: 0
+                  radius: 20
+                  text_align: CENTER
+                  selected:
+                    bg_color: c_green
+                    bg_opa: 45%
+                    text_color: c_white
+                  on_change:
+                    - lambda: 'id(quran_surah) = (int) lv_roller_get_selected(id(qr_roller)->obj);'
+                    - script.execute: quran_changed
+        # ---- player (left) ----
+        - obj:
+            align: TOP_LEFT
+            x: 40
+            y: 160
+            width: 740
+            height: 620
+            radius: 28
+            bg_color: c_glass
+            bg_opa: 7%
+            pad_all: 0
+            scrollable: false
+            widgets:
+              - label: { align: TOP_RIGHT, x: -28, y: 18, text: "القارئ", text_font: f_title }
+              - button:
+                  id: qr_rec_0
+                  align: TOP_RIGHT
+                  x: -24
+                  y: 78
+                  width: 330
+                  height: 66
+                  radius: 18
+                  bg_color: c_green
+                  bg_opa: 12%
+                  border_color: c_green
+                  border_width: 0
+                  checked:
+                    bg_color: c_green
+                    bg_opa: 35%
+                    border_width: 3
+                  on_click:
+                    - lambda: 'id(quran_reciter) = 0;'
+                    - script.execute: quran_changed
+                  widgets:
+                    - label: { id: qr_rec_0_lbl, align: CENTER, width: 310, text: "", text_font: f_body, text_align: CENTER, long_mode: DOT }
+              - button:
+                  id: qr_rec_1
+                  align: TOP_LEFT
+                  x: 24
+                  y: 78
+                  width: 330
+                  height: 66
+                  radius: 18
+                  bg_color: c_green
+                  bg_opa: 12%
+                  border_color: c_green
+                  border_width: 0
+                  checked:
+                    bg_color: c_green
+                    bg_opa: 35%
+                    border_width: 3
+                  on_click:
+                    - lambda: 'id(quran_reciter) = 1;'
+                    - script.execute: quran_changed
+                  widgets:
+                    - label: { id: qr_rec_1_lbl, align: CENTER, width: 310, text: "", text_font: f_body, text_align: CENTER, long_mode: DOT }
+              - button:
+                  id: qr_rec_2
+                  align: TOP_RIGHT
+                  x: -24
+                  y: 158
+                  width: 330
+                  height: 66
+                  radius: 18
+                  bg_color: c_green
+                  bg_opa: 12%
+                  border_color: c_green
+                  border_width: 0
+                  checked:
+                    bg_color: c_green
+                    bg_opa: 35%
+                    border_width: 3
+                  on_click:
+                    - lambda: 'id(quran_reciter) = 2;'
+                    - script.execute: quran_changed
+                  widgets:
+                    - label: { id: qr_rec_2_lbl, align: CENTER, width: 310, text: "", text_font: f_body, text_align: CENTER, long_mode: DOT }
+              - button:
+                  id: qr_rec_3
+                  align: TOP_LEFT
+                  x: 24
+                  y: 158
+                  width: 330
+                  height: 66
+                  radius: 18
+                  bg_color: c_green
+                  bg_opa: 12%
+                  border_color: c_green
+                  border_width: 0
+                  checked:
+                    bg_color: c_green
+                    bg_opa: 35%
+                    border_width: 3
+                  on_click:
+                    - lambda: 'id(quran_reciter) = 3;'
+                    - script.execute: quran_changed
+                  widgets:
+                    - label: { id: qr_rec_3_lbl, align: CENTER, width: 310, text: "", text_font: f_body, text_align: CENTER, long_mode: DOT }
+              - button:
+                  id: qr_rec_4
+                  align: TOP_RIGHT
+                  x: -24
+                  y: 238
+                  width: 330
+                  height: 66
+                  radius: 18
+                  bg_color: c_green
+                  bg_opa: 12%
+                  border_color: c_green
+                  border_width: 0
+                  checked:
+                    bg_color: c_green
+                    bg_opa: 35%
+                    border_width: 3
+                  on_click:
+                    - lambda: 'id(quran_reciter) = 4;'
+                    - script.execute: quran_changed
+                  widgets:
+                    - label: { id: qr_rec_4_lbl, align: CENTER, width: 310, text: "", text_font: f_body, text_align: CENTER, long_mode: DOT }
+              - button:
+                  id: qr_rec_5
+                  align: TOP_LEFT
+                  x: 24
+                  y: 238
+                  width: 330
+                  height: 66
+                  radius: 18
+                  bg_color: c_green
+                  bg_opa: 12%
+                  border_color: c_green
+                  border_width: 0
+                  checked:
+                    bg_color: c_green
+                    bg_opa: 35%
+                    border_width: 3
+                  on_click:
+                    - lambda: 'id(quran_reciter) = 5;'
+                    - script.execute: quran_changed
+                  widgets:
+                    - label: { id: qr_rec_5_lbl, align: CENTER, width: 310, text: "", text_font: f_body, text_align: CENTER, long_mode: DOT }
+              # now playing
+              - label: { id: qr_now, align: TOP_MID, y: 330, width: 700, text: "", text_font: f_title, text_align: CENTER, long_mode: DOT }
+              - label: { id: qr_status, align: TOP_MID, y: 382, width: 700, text: "", text_color: c_muted, text_align: CENTER, long_mode: DOT }
+              # controls (RTL: previous surah on the right, next on the left)
+              - button:
+                  align: TOP_MID
+                  x: 170
+                  y: 436
+                  width: 110
+                  height: 96
+                  radius: 24
+                  bg_color: c_glass
+                  bg_opa: 10%
+                  on_click:
+                    - lambda: 'if (id(quran_surah) > 0) id(quran_surah)--;'
+                    - script.execute: quran_changed
+                  widgets:
+                    - label: { align: TOP_MID, y: -4, text: "\U000F04AD", text_font: f_icons }
+                    - label: { align: BOTTOM_MID, y: 4, text: "السابقة", text_font: f_small }
+              - button:
+                  id: qr_play_btn
+                  align: TOP_MID
+                  y: 428
+                  width: 112
+                  height: 112
+                  radius: 56
+                  styles: st_accent
+                  on_click:
+                    - if:
+                        condition:
+                          lambda: 'return id(quran_on);'
+                        then:
+                          - script.execute: quran_halt
+                        else:
+                          - script.execute: quran_start
+                  widgets:
+                    - label: { id: qr_play_icon, align: CENTER, text: "\U000F040A", text_font: f_icons, text_color: c_white }
+              - button:
+                  align: TOP_MID
+                  x: -170
+                  y: 436
+                  width: 110
+                  height: 96
+                  radius: 24
+                  bg_color: c_glass
+                  bg_opa: 10%
+                  on_click:
+                    - lambda: 'if (id(quran_surah) < 113) id(quran_surah)++;'
+                    - script.execute: quran_changed
+                  widgets:
+                    - label: { align: TOP_MID, y: -4, text: "\U000F04AE", text_font: f_icons }
+                    - label: { align: BOTTOM_MID, y: 4, text: "التالية", text_font: f_small }
+              # volume (same setting as Settings > Sound)
+              - button:
+                  align: BOTTOM_RIGHT
+                  x: -24
+                  y: -20
+                  width: 96
+                  height: 56
+                  radius: 18
+                  bg_color: c_glass
+                  bg_opa: 10%
+                  on_click:
+                    - lambda: 'id(sound_volume) = std::min(100, id(sound_volume) + 10);'
+                    - script.execute: quran_volume
+                  widgets:
+                    - label: { align: CENTER, text: "\U000F075D", text_font: f_icons_dock }
+              - label: { id: qr_vol, align: BOTTOM_MID, y: -32, text: "", text_font: f_body }
+              - button:
+                  align: BOTTOM_LEFT
+                  x: 24
+                  y: -20
+                  width: 96
+                  height: 56
+                  radius: 18
+                  bg_color: c_glass
+                  bg_opa: 10%
+                  on_click:
+                    - lambda: 'id(sound_volume) = std::max(0, id(sound_volume) - 10);'
+                    - script.execute: quran_volume
+                  widgets:
+                    - label: { align: CENTER, text: "\U000F075E", text_font: f_icons_dock }
+
+script:
+  # Play the selected surah (from the start).
+  - id: quran_start
+    then:
+      - lambda: |-
+          id(quran_on) = true;
+          id(quran_t0) = millis();
+          id(quran_msg) = "جاري التحميل...";
+      - script.execute: { id: set_volume, level: !lambda 'return id(sound_volume);' }
+      - lambda: |-
+          std::string url = p4_quran_url(id(quran_reciter), id(quran_surah));
+          ESP_LOGI("quran", "play %s", url.c_str());
+          #ifdef USE_MEDIA_PLAYER
+          ::speaker_amp->turn_on();
+          auto call = ::adhan_player->make_call();
+          call.set_media_url(url);
+          call.set_announcement(true);
+          call.perform();
+          #endif
+      - script.execute: quran_refresh
+
+  # Stop the recitation (play button pressed again).
+  - id: quran_halt
+    then:
+      - lambda: |-
+          id(quran_on) = false;
+          id(quran_msg) = "";
+          #ifdef USE_MEDIA_PLAYER
+          if (!id(adhan_play).is_running()) {
+            auto call = ::adhan_player->make_call();
+            call.set_command(media_player::MEDIA_PLAYER_COMMAND_STOP);
+            call.set_announcement(true);
+            call.perform();
+            if (!id(alarm_ringing)) ::speaker_amp->turn_off();
+          }
+          #endif
+      - script.execute: quran_refresh
+
+  # Surah or reciter changed: keep playing with the new choice, or just show it.
+  - id: quran_changed
+    then:
+      - if:
+          condition:
+            lambda: 'return id(quran_on);'
+          then:
+            - script.execute: quran_start
+          else:
+            - script.execute: quran_refresh
+
+  - id: quran_volume
+    then:
+      - script.execute: { id: set_volume, level: !lambda 'return id(sound_volume);' }
+      - script.execute: settings_refresh
+      - script.execute: quran_refresh
+
+  - id: quran_refresh
+    then:
+      - lambda: |-
+          int s = id(quran_surah);
+          if (s < 0 || s > 113) s = id(quran_surah) = 0;
+          if (id(quran_reciter) < 0 || (size_t) id(quran_reciter) >= p4_reciters().size()) id(quran_reciter) = 0;
+          lv_obj_t *b[] = {id(qr_rec_0), id(qr_rec_1), id(qr_rec_2), id(qr_rec_3), id(qr_rec_4), id(qr_rec_5)};
+          lv_obj_t *l[] = {id(qr_rec_0_lbl), id(qr_rec_1_lbl), id(qr_rec_2_lbl), id(qr_rec_3_lbl), id(qr_rec_4_lbl), id(qr_rec_5_lbl)};
+          for (int i = 0; i < 6; i++) {
+            if ((size_t) i >= p4_reciters().size()) { lv_obj_add_flag(b[i], LV_OBJ_FLAG_HIDDEN); continue; }
+            lv_obj_clear_flag(b[i], LV_OBJ_FLAG_HIDDEN);
+            lv_label_set_text(l[i], p4_reciter(i).name);
+            if (i == id(quran_reciter)) lv_obj_add_state(b[i], LV_STATE_CHECKED); else lv_obj_clear_state(b[i], LV_STATE_CHECKED);
+          }
+          if ((int) lv_roller_get_selected(id(qr_roller)->obj) != s) lv_roller_set_selected(id(qr_roller)->obj, s, LV_ANIM_OFF);
+          std::string surah = std::string("سورة ") + P4_SURAHS[s];
+          std::string reader = p4_reciter(id(quran_reciter)).name;
+          lv_label_set_text(id(qr_now), surah.c_str());
+          std::string st = !id(quran_msg).empty() ? id(quran_msg) : (id(quran_on) ? "يتم التشغيل · " + reader : reader);
+          lv_label_set_text(id(qr_status), st.c_str());
+          lv_label_set_text(id(qr_play_icon), id(quran_on) ? "\U000F04DB" : "\U000F040A");
+          lv_label_set_text(id(qr_vol), str_sprintf("الصوت %d%%", id(sound_volume)).c_str());
+          // home widget
+          lv_label_set_text(id(qr_title), id(quran_on) ? surah.c_str() : "القرآن الكريم");
+          lv_label_set_text(id(qr_sub), id(quran_on) ? ("يتم التشغيل · " + reader).c_str()
+                                                     : (std::string("اضغط للاستماع · ") + reader).c_str());
+
+  - id: !extend ev_data
+    then:
+      - script.execute: quran_refresh
+
+# Watch the player: next surah when one ends, stop for the adhan, report a surah that won't play.
+interval:
+  - interval: 2s
+    then:
+      - lambda: |-
+          if (!id(quran_on)) return;
+          if (id(adhan_play).is_running()) {          // adhan has priority
+            id(quran_on) = false;
+            id(quran_msg) = "توقفت التلاوة للأذان";
+            id(quran_refresh)->execute();
+            return;
+          }
+          #ifdef USE_MEDIA_PLAYER
+          uint32_t played = millis() - id(quran_t0);
+          bool idle = ::adhan_player->state == media_player::MEDIA_PLAYER_STATE_IDLE;
+          if (!idle) {
+            if (!id(quran_msg).empty()) { id(quran_msg) = ""; id(quran_refresh)->execute(); }   // started
+            return;
+          }
+          if (played < 5000) return;                 // still connecting
+          if (played < 20000) {                      // ended right away -> could not load
+            id(quran_on) = false;
+            id(quran_msg) = "تعذّر تشغيل السورة، تأكد من الإنترنت";
+            if (!id(alarm_ringing)) ::speaker_amp->turn_off();
+            id(quran_refresh)->execute();
+            return;
+          }
+          if (id(quran_surah) < 113) {               // finished -> next surah
+            id(quran_surah)++;
+            id(quran_start)->execute();
+          } else {
+            id(quran_halt)->execute();
+          }
+          #endif
