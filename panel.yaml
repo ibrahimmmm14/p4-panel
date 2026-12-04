@@ -11,7 +11,7 @@ substitutions:
   # Where the panel looks for new firmware. Set by GitHub Actions to
   # https://<owner>.github.io/<repo>/firmware/manifest.json
   update_manifest_url: "https://example.github.io/p4-panel/firmware/manifest.json"
-  update_check_interval: "1min"
+  update_check_interval: "30s"
 
 esphome:
   name: ${name}
